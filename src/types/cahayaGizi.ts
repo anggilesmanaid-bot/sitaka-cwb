@@ -1,0 +1,214 @@
+export type RouteId =
+  | 'ringkasan'
+  | 'kelolaDapur'
+  | 'statistikDapur'
+  | 'relawan'
+  | 'penerima'
+  | 'sekolahPosyandu'
+  | 'anggaranSppg'
+  | 'investor'
+  | 'laporanPdf';
+
+export type DapurStatus = 'Beroperasi' | 'Verifikasi BGN' | 'Non-Aktif';
+export type AktifStatus = 'Aktif' | 'Non-Aktif';
+export type JenisLembaga = 'Sekolah' | 'Posyandu';
+export type PeranStruktur = 'Relawan' | 'Kepala SPPG' | 'Ahli Gizi' | 'Akuntan';
+export type KategoriAnggaran = 'Bahan Baku' | 'Operasional' | 'Sewa Bangunan';
+
+export interface DapurSppg {
+  ID: string;
+  Kode_SPPG: string;
+  Nama_Dapur: string;
+  Nama_Yayasan: string;
+  Provinsi: string;
+  Kabupaten: string;
+  Kecamatan: string;
+  Kelurahan: string;
+  Alamat_Lengkap: string;
+  Koordinat: string;
+  Kepala_SPPG: string;
+  Ahli_Gizi: string;
+  Akuntan: string;
+  Asisten_Lapangan?: string;
+  Admin_Dapur?: string;
+  Chef_Dapur?: string;
+  Sertifikasi_BGN: string;
+  Status_Laik_Higiene: string;
+  Legalitas_Mitra: string;
+  Foto_Dapur_Url: string;
+  PKS_Url?: string;
+  PKS_File_Name?: string;
+  Proposal_Url?: string;
+  Proposal_File_Name?: string;
+  SLHS_Url?: string;
+  SLHS_File_Name?: string;
+  Halal_Url?: string;
+  Halal_File_Name?: string;
+  Chef_Url?: string;
+  Chef_File_Name?: string;
+  Status_Kepemilikan_Bangunan: string;
+  Tarif_Sewa_Per_Penerima: number;
+  Anggaran_Bahan_Baku: number;
+  Anggaran_Operasional_Lain: number;
+  Biaya_Operasional_Yayasan: number;
+  Status: DapurStatus;
+  Update_Terakhir: string;
+}
+
+export interface DapurComputed extends DapurSppg {
+  Jumlah_Penerima: number;
+  Total_Porsi: number;
+  Jumlah_Kelompok: number;
+  Jumlah_SDM: number;
+  Jumlah_Relawan: number;
+  Pendapatan_Sewa_Yayasan: number;
+  Gaji_Relawan_Operasional: number;
+  Gaji_Inti_Non_Operasional: number;
+  Total_Operasional: number;
+  Laba_Bersih_Sewa: number;
+  Persen_Laba_Bersih_Sewa: number;
+}
+
+export interface SekolahPosyandu {
+  ID: string;
+  Nama_Lembaga: string;
+  Jenis_Lembaga: JenisLembaga;
+  Wilayah: string;
+  Dapur_SPPG: string;
+  Penanggung_Jawab: string;
+  Status: AktifStatus;
+}
+
+export interface PenerimaManfaat {
+  ID: string;
+  Nama_Penerima: string;
+  NIK_NIS: string;
+  Kategori: string;
+  Sekolah_Posyandu: string;
+  Dapur_SPPG: string;
+  Wilayah: string;
+  Status_Gizi: string;
+  Status: AktifStatus;
+}
+
+export interface RelawanSdm {
+  ID: string;
+  NIK: string;
+  Nama_Lengkap: string;
+  Telepon: string;
+  Jenis_Kelamin: 'Laki-laki' | 'Perempuan';
+  Tanggal_Lahir: string;
+  Tempat_Lahir: string;
+  Status_Pernikahan: 'Belum Menikah' | 'Menikah' | 'Cerai Hidup' | 'Cerai Mati';
+  Kewarganegaraan: 'WNI' | 'WNA';
+  Alamat: string;
+  Provinsi: string;
+  Kabupaten: string;
+  Kecamatan: string;
+  Kelurahan: string;
+  Peran_Struktur: PeranStruktur;
+  Dapur_SPPG: string;
+  Gaji: number;
+  Masuk_Biaya_Operasional: 'Ya' | 'Tidak';
+  KTP_Url: string;
+  KTP_File_Name?: string;
+  Status_Aktif: AktifStatus;
+}
+
+export interface AnggaranDapur {
+  ID: string;
+  Periode: string;
+  Dapur_SPPG: string;
+  Kategori_Anggaran: KategoriAnggaran;
+  Uraian: string;
+  Nominal_Anggaran: number;
+  Realisasi: number;
+  Status_SPJ: string;
+}
+
+export interface InvestorDapur {
+  ID: string;
+  Nama: string;
+  NIK: string;
+  NPWP: string;
+  No_Telepon: string;
+  Email: string;
+  Dapur_SPPG: string;
+  Persentase_Bagian: number;
+  Nilai_Investasi: number;
+  Status: AktifStatus;
+}
+
+export interface InvestorComputed extends InvestorDapur {
+  Pendapatan_Sewa_Yayasan: number;
+  Biaya_Operasional_Yayasan: number;
+  Bagi_Hasil_Sewa: number;
+  Bagi_Hasil_Bersih: number;
+}
+
+export interface LaporanPdf {
+  ID: string;
+  Tanggal_Laporan: string;
+  Dapur_SPPG: string;
+  Judul_Laporan: string;
+  Nama_File_PDF: string;
+  Url_PDF: string;
+  Pengunggah: string;
+  Catatan: string;
+  Ukuran_Bytes?: number;
+}
+
+export interface PorsiHarian {
+  ID: string;
+  Tanggal: string;
+  Dapur_SPPG: string;
+  Target_Porsi: number;
+  Porsi_Tersalurkan: number;
+  Porsi_Cadangan: number;
+  Menu_Harian: string;
+  Catatan?: string;
+}
+
+export interface PeriodeSewaDapur {
+  ID: string;
+  Periode: string;
+  Dapur_SPPG: string;
+  Pendapatan_Kotor_Sewa: number;
+  Biaya_Maintenance: number;
+  Catatan?: string;
+}
+
+export type KategoriMaintenance =
+  | 'Peralatan Masak'
+  | 'Chiller & Pendingin'
+  | 'Instalasi Gas & Air'
+  | 'Bangunan & Sanitasi'
+  | 'Kendaraan Distribusi'
+  | 'Lainnya';
+
+export type StatusMaintenance = 'Selesai' | 'Proses' | 'Terjadwal';
+
+export interface MaintenanceDapur {
+  ID: string;
+  Tanggal: string;
+  Dapur_SPPG: string;
+  Kategori: KategoriMaintenance;
+  Uraian: string;
+  Biaya: number;
+  Teknisi_Vendor: string;
+  Status: StatusMaintenance;
+  Catatan?: string;
+}
+
+export interface AppDatabase {
+  dapur: DapurSppg[];
+  sekolahPosyandu: SekolahPosyandu[];
+  penerima: PenerimaManfaat[];
+  relawan: RelawanSdm[];
+  anggaran: AnggaranDapur[];
+  investor: InvestorDapur[];
+  laporanPdf: LaporanPdf[];
+  porsiHarian: PorsiHarian[];
+  periodeSewa: PeriodeSewaDapur[];
+  maintenance: MaintenanceDapur[];
+}

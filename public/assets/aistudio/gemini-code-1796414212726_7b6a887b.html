@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Cahaya Gizi • Yayasan Cahaya Wirabangsa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f4f7f5;
+      color: #1e293b;
+    }
+    .nav-btn.active {
+      background-color: #16a34a;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.22);
+    }
+    .nav-btn:not(.active):hover {
+      background-color: #dcfce7;
+      color: #15803d;
+    }
+    .sub-btn.active {
+      background-color: #fef9c3;
+      color: #854d0e;
+      font-weight: 700;
+      border-left: 3px solid #eab308;
+    }
+    .sub-btn:not(.active):hover {
+      background-color: #ecfdf5;
+      color: #15803d;
+    }
+    .card-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    }
+    .ui-input {
+      background-color: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 13px;
+      width: 100%;
+      color: #0f172a;
+    }
+    .ui-input:focus {
+      outline: none;
+      background-color: #ffffff;
+      border-color: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex overflow-x-hidden">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="w-64 bg-[#eef6f0] border-r border-emerald-200/80 flex flex-col justify-between fixed inset-y-0 left-0 z-30 transition-transform -translate-x-full lg:translate-x-0 overflow-y-auto">
+    <div>
+      <div class="p-4 border-b border-emerald-200/70 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-yellow-400 flex items-center justify-center text-white shadow-sm shrink-0">
+          <i data-lucide="sun" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="font-extrabold text-slate-900 text-sm leading-tight truncate">Cahaya Gizi</p>
+          <p class="text-[11px] font-bold text-emerald-800 truncate">Yayasan Cahaya Wirabangsa</p>
+        </div>
+      </div>
+
+      <nav class="p-3 space-y-1 text-sm">
+        <button onclick="selectRoute('ringkasan', 'Ringkasan')" id="nav-ringkasan" class="nav-btn active w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold transition">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span>Ringkasan</span>
+        </button>
+
+        <!-- Dapur SPPG -->
+        <div>
+          <button onclick="toggleSub('dapur')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-slate-700 transition">
+            <span class="flex items-center gap-2.5"><i data-lucide="chef-hat" class="w-4 h-4"></i> Dapur SPPG</span>
+            <i id="chev-dapur" data-lucide="chevron-down" class="w-4 h-4 text-slate-500"></i>
+          </button>
+          <div id="sub-dapur" class="mt-1 ml-3 pl-3 border-l border-emerald-300 space-y-0.5 text-[13px] text-slate-600">
+            <button onclick="selectRoute('kelolaDapur', 'Kelola Dapur')" data-route="kelolaDapur" class="sub-btn active w-full text-left px-2.5 py-1.5 rounded-lg transition">Kelola Dapur</button>
+            <button onclick="selectRoute('statistikDapur', 'Statistik Dapur')" data-route="statistikDapur" class="sub-btn w-full text-left px-2.5 py-1.5 rounded-lg transition">Statistik Dapur</button>
+          </div>
+        </div>
+
+        <!-- Relawan & SDM (Tanpa Sub-Menu) -->
+        <button onclick="selectRoute('relawan', 'Relawan & SDM')" id="nav-relawan" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-slate-700 transition">
+          <i data-lucide="user-check" class="w-4 h-4"></i>
+          <span>Relawan & SDM</span>
+        </button>
+
+        <!-- Penerima Manfaat & Sekolah/Posyandu -->
+        <div>
+          <button onclick="toggleSub('penerima')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-slate-700 transition">
+            <span class="flex items-center gap-2.5"><i data-lucide="users" class="w-4 h-4"></i> Penerima Manfaat</span>
+            <i id="chev-penerima" data-lucide="chevron-right" class="w-4 h-4 text-slate-500"></i>
+          </button>
+          <div id="sub-penerima" class="hidden mt-1 ml-3 pl-3 border-l border-emerald-300 space-y-0.5 text-[13px] text-slate-600">
+            <button onclick="selectRoute('penerima', 'Data Penerima Manfaat')" data-route="penerima" class="sub-btn w-full text-left px-2.5 py-1.5 rounded-lg transition">Data Penerima Manfaat</button>
+            <button onclick="selectRoute('sekolahPosyandu', 'Sekolah & Posyandu')" data-route="sekolahPosyandu" class="sub-btn w-full text-left px-2.5 py-1.5 rounded-lg transition">Sekolah & Posyandu</button>
+          </div>
+        </div>
+
+        <!-- Anggaran & Investor -->
+        <div>
+          <button onclick="toggleSub('keuangan')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-slate-700 transition">
+            <span class="flex items-center gap-2.5"><i data-lucide="wallet" class="w-4 h-4"></i> Anggaran & Investor</span>
+            <i id="chev-keuangan" data-lucide="chevron-right" class="w-4 h-4 text-slate-500"></i>
+          </button>
+          <div id="sub-keuangan" class="hidden mt-1 ml-3 pl-3 border-l border-emerald-300 space-y-0.5 text-[13px] text-slate-600">
+            <button onclick="selectRoute('anggaranSppg', 'Anggaran SPPG')" data-route="anggaranSppg" class="sub-btn w-full text-left px-2.5 py-1.5 rounded-lg transition">Anggaran SPPG</button>
+            <button onclick="selectRoute('investor', 'Investor')" data-route="investor" class="sub-btn w-full text-left px-2.5 py-1.5 rounded-lg transition">Investor</button>
+          </div>
+        </div>
+
+        <!-- Upload Laporan Harian PDF -->
+        <button onclick="selectRoute('laporanPdf', 'Laporan Harian PDF')" id="nav-laporanPdf" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-slate-700 transition">
+          <span class="flex items-center gap-2.5"><i data-lucide="file-text" class="w-4 h-4"></i> Laporan Harian PDF</span>
+          <span id="badge-pdf" class="bg-yellow-300 text-slate-900 text-xs font-extrabold px-2 py-0.5 rounded-full">0</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="p-3.5 border-t border-emerald-200/80 space-y-2">
+      <a id="sheet-url" href="#" target="_blank" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-emerald-800 bg-white border border-emerald-200 hover:bg-emerald-50 transition">
+        <i data-lucide="database" class="w-3.5 h-3.5"></i>
+        <span>Buka Spreadsheet DB</span>
+      </a>
+      <p class="text-[11px] text-slate-500 px-1">Juknis BGN • Yayasan Cahaya Wirabangsa</p>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 lg:ml-64 p-4 md:p-7 max-w-[1440px] w-full mx-auto">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl bg-white border border-slate-200 text-slate-700">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div>
+          <p class="text-xs font-bold text-emerald-700">
+            Yayasan Cahaya Wirabangsa • <span id="header-crumb" class="text-yellow-700">Ringkasan</span>
+          </p>
+          <h1 id="header-title" class="text-xl md:text-2xl font-extrabold text-slate-900">Ringkasan Yayasan & Dapur SPPG</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button onclick="refreshAll()" title="Sinkronkan Data" class="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 transition">
+          <i data-lucide="refresh-cw" id="icon-refresh" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-top-cta" onclick="openDapurModal()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Tambah Dapur SPPG</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 1. RINGKASAN -->
+    <section id="sec-ringkasan" class="space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="rounded-2xl p-5 bg-[#e7f6ec] border border-emerald-200">
+          <span class="text-xs font-bold text-emerald-950">Dapur SPPG</span>
+          <p id="sum-dapur" class="text-3xl font-extrabold text-slate-900 my-3">0</p>
+          <p id="sum-dapur-sub" class="text-xs font-semibold text-emerald-800">Unit SPPG terdaftar</p>
+        </div>
+        <div class="card-box p-5">
+          <span class="text-xs font-bold text-slate-500">Penerima Manfaat</span>
+          <p id="sum-penerima" class="text-3xl font-extrabold text-slate-900 my-3">0</p>
+          <p id="sum-penerima-sub" class="text-xs font-semibold text-emerald-700">Sinkron Sekolah & Posyandu</p>
+        </div>
+        <div class="card-box p-5">
+          <span class="text-xs font-bold text-slate-500">SDM & Relawan</span>
+          <p id="sum-sdm" class="text-3xl font-extrabold text-slate-900 my-3">0</p>
+          <p id="sum-sdm-sub" class="text-xs font-semibold text-slate-600">Gaji relawan di pos operasional</p>
+        </div>
+        <div class="rounded-2xl p-5 bg-[#fef9c3]/80 border border-yellow-300">
+          <span class="text-xs font-bold text-yellow-950">Pendapatan Sewa ke Yayasan</span>
+          <p id="sum-sewa" class="text-2xl md:text-3xl font-extrabold text-slate-900 my-3">Rp 0</p>
+          <p class="text-xs font-semibold text-yellow-900">Terbagi % ke investor tiap dapur</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. KELOLA DAPUR (PROFIL DAPUR LENGKAP) -->
+    <section id="sec-kelolaDapur" class="hidden space-y-6">
+      <div class="card-box p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-xs font-bold text-slate-600">Pilih Profil Dapur SPPG:</label>
+          <select id="sel-profil-dapur" onchange="renderProfilDapur()" class="ui-input max-w-xs font-bold"></select>
+        </div>
+        <button onclick="openDapurModal(getSelectedDapurObj())" class="px-3.5 py-2 rounded-xl bg-yellow-100 hover:bg-yellow-200 text-yellow-950 text-xs font-extrabold transition">
+          Edit Profil & Legalitas Dapur
+        </button>
+      </div>
+      <div id="profil-dapur-container"></div>
+    </section>
+
+    <!-- 3. STATISTIK DAPUR -->
+    <section id="sec-statistikDapur" class="hidden space-y-6">
+      <div class="card-box p-4 flex flex-wrap items-center gap-3">
+        <select id="stat-prov" onchange="renderStatistikDapur()" class="ui-input max-w-[190px]"></select>
+        <select id="stat-kab" onchange="renderStatistikDapur()" class="ui-input max-w-[190px]"></select>
+        <select id="stat-kec" onchange="renderStatistikDapur()" class="ui-input max-w-[190px]"></select>
+        <button onclick="resetStatistikFilter()" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold hover:bg-emerald-100">Reset Wilayah</button>
+        <span id="stat-updated" class="ml-auto text-xs font-semibold text-slate-500">Diperbarui baru saja</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card-box p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-extrabold text-slate-900 text-base">Struktur Pengurus Inti Dapur</h2>
+              <p class="text-xs text-slate-500">Kelengkapan Kepala SPPG, Ahli Gizi, Akuntan & Relawan</p>
+            </div>
+            <span id="stat-badge-inti" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">Lengkap</span>
+          </div>
+          <div id="stat-inti-list" class="space-y-2.5"></div>
+          <div id="stat-sdm-footer" class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-slate-700"></div>
+        </div>
+
+        <div class="card-box p-6 space-y-5">
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1.5">
+              <span class="text-slate-800">Sinkronisasi Penerima Manfaat per Dapur (Target 3.000/Dapur)</span>
+              <span id="stat-bar-pm-label" class="text-emerald-700">0%</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-emerald-100 overflow-hidden">
+              <div id="stat-bar-pm" class="h-full bg-emerald-600 rounded-full transition-all" style="width:0%"></div>
+            </div>
+            <p id="stat-bar-pm-sub" class="text-[11px] text-slate-500 mt-1">0 penerima manfaat aktif</p>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1.5">
+              <span class="text-slate-800">Proporsi Relawan Operasional terhadap Total SDM</span>
+              <span id="stat-bar-rel-label" class="text-yellow-800">0%</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-yellow-100 overflow-hidden">
+              <div id="stat-bar-rel" class="h-full bg-yellow-400 rounded-full transition-all" style="width:0%"></div>
+            </div>
+            <p id="stat-bar-rel-sub" class="text-[11px] text-slate-500 mt-1">Gaji relawan masuk biaya operasional dapur</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-1">
+            <p class="font-extrabold text-emerald-950">Catatan Juknis BGN & Keuangan Yayasan</p>
+            <p class="text-emerald-900">Kepala SPPG, Ahli Gizi, dan Akuntan tidak dibebankan ke pos biaya operasional dapur.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-box p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="font-extrabold text-slate-900 text-base">Kelengkapan Data & Legalitas Dapur SPPG</h2>
+            <p class="text-xs text-slate-500">Dokumen, foto dapur, sertifikasi BGN, dan informasi lokasi dapur</p>
+          </div>
+          <span id="stat-checklist-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-yellow-100 text-yellow-900">0/8 Lengkap</span>
+        </div>
+        <div id="stat-checklist-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm"></div>
+      </div>
+    </section>
+
+    <!-- 4. RELAWAN & SDM -->
+    <section id="sec-relawan" class="hidden space-y-6">
+      <div class="card-box p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 id="rel-form-title" class="text-base font-extrabold text-slate-900">Formulir Tambah Relawan & SDM</h2>
+            <p class="text-xs text-slate-500">Gaji Relawan masuk biaya operasional dapur; Kepala SPPG, Ahli Gizi & Akuntan tidak masuk biaya operasional dapur.</p>
+          </div>
+          <button type="button" onclick="resetRelawanForm()" class="text-xs font-bold text-slate-500 hover:text-slate-800">Reset Form</button>
+        </div>
+
+        <form id="relawan-form" onsubmit="submitRelawanForm(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <input type="hidden" id="rel-id">
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">NIK *</label>
+            <input id="rel-nik" type="text" required placeholder="16 digit NIK" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap *</label>
+            <input id="rel-nama" type="text" required placeholder="Nama lengkap" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Telepon *</label>
+            <input id="rel-telepon" type="text" required placeholder="08xxxxxxxxxx" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin *</label>
+            <select id="rel-jk" class="ui-input">
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Lahir *</label>
+            <input id="rel-tgl-lahir" type="date" required class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tempat Lahir *</label>
+            <input id="rel-tmp-lahir" type="text" required placeholder="Kota/Kabupaten lahir" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Status Pernikahan *</label>
+            <select id="rel-nikah" class="ui-input">
+              <option value="Belum Menikah">Belum Menikah</option>
+              <option value="Menikah">Menikah</option>
+              <option value="Cerai Hidup">Cerai Hidup</option>
+              <option value="Cerai Mati">Cerai Mati</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kewarganegaraan *</label>
+            <select id="rel-wni" class="ui-input">
+              <option value="WNI">WNI</option>
+              <option value="WNA">WNA</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2 lg:col-span-4">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Alamat *</label>
+            <input id="rel-alamat" type="text" required placeholder="Jalan, RT/RW, nomor rumah" class="ui-input">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Provinsi *</label>
+            <select id="rel-prov" onchange="onRelProvChange()" class="ui-input"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kabupaten *</label>
+            <select id="rel-kab" onchange="onRelKabChange()" class="ui-input"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kecamatan *</label>
+            <select id="rel-kec" onchange="onRelKecChange()" class="ui-input"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kelurahan *</label>
+            <select id="rel-kel" class="ui-input"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Peran di Dapur SPPG *</label>
+            <select id="rel-peran" class="ui-input">
+              <option value="Relawan">Relawan</option>
+              <option value="Kepala SPPG">Kepala SPPG</option>
+              <option value="Ahli Gizi">Ahli Gizi</option>
+              <option value="Akuntan">Akuntan</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Dapur SPPG *</label>
+            <select id="rel-dapur" class="ui-input"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Gaji (Rp) *</label>
+            <input id="rel-gaji" type="number" required placeholder="2200000" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Upload KTP</label>
+            <input id="rel-ktp" type="file" accept="image/*,application/pdf" class="ui-input bg-white">
+          </div>
+
+          <div class="sm:col-span-2 lg:col-span-4 flex items-center justify-between pt-2">
+            <select id="rel-status" class="ui-input max-w-[180px]">
+              <option value="Aktif">Aktif</option>
+              <option value="Non-Aktif">Non-Aktif</option>
+            </select>
+            <button type="submit" id="btn-save-rel" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">
+              Simpan Data Relawan
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card-box overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-extrabold text-slate-900 text-sm">Daftar Relawan & SDM Dapur SPPG</h3>
+          <input id="rel-search" oninput="renderRelawanTable()" type="text" placeholder="Cari nama, NIK, peran, dapur..." class="ui-input max-w-xs">
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-emerald-50/70 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-600">
+                <th class="py-3 px-4">NIK & Nama</th>
+                <th class="py-3 px-4">Kontak & TTL</th>
+                <th class="py-3 px-4">Wilayah (Prov / Kab / Kec / Kel)</th>
+                <th class="py-3 px-4">Peran & Gaji</th>
+                <th class="py-3 px-4">KTP</th>
+                <th class="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="rel-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. PENERIMA MANFAAT & SEKOLAH/POSYANDU -->
+    <section id="sec-penerima" class="hidden space-y-5">
+      <div class="card-box p-4 flex flex-wrap items-center justify-between gap-3">
+        <input id="pm-search" oninput="renderPenerimaTable()" type="text" placeholder="Cari penerima manfaat / sekolah / posyandu..." class="ui-input max-w-sm">
+        <div class="flex gap-2">
+          <button onclick="openSekolahModal()" class="px-3.5 py-2 rounded-xl bg-yellow-100 hover:bg-yellow-200 text-yellow-950 text-xs font-extrabold">+ Sekolah / Posyandu</button>
+          <button onclick="openPenerimaModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">+ Penerima Manfaat</button>
+        </div>
+      </div>
+      <div class="card-box overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-emerald-50/70 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-600">
+                <th class="py-3 px-4">Penerima Manfaat</th>
+                <th class="py-3 px-4">Kategori</th>
+                <th class="py-3 px-4">Sekolah / Posyandu (Sinkron)</th>
+                <th class="py-3 px-4">Dapur SPPG</th>
+                <th class="py-3 px-4">Status Gizi</th>
+                <th class="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="pm-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-sekolahPosyandu" class="hidden space-y-5">
+      <div class="card-box p-4 flex flex-wrap items-center justify-between gap-3">
+        <input id="sek-search" oninput="renderSekolahTable()" type="text" placeholder="Cari sekolah atau posyandu..." class="ui-input max-w-sm">
+        <button onclick="openSekolahModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">+ Tambah Sekolah / Posyandu</button>
+      </div>
+      <div class="card-box overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-emerald-50/70 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-600">
+                <th class="py-3 px-4">Nama Sekolah / Posyandu</th>
+                <th class="py-3 px-4">Jenis</th>
+                <th class="py-3 px-4">Wilayah</th>
+                <th class="py-3 px-4">Dapur SPPG</th>
+                <th class="py-3 px-4">Penanggung Jawab</th>
+                <th class="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="sek-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6A. SUB-MENU ANGGARAN SPPG -->
+    <section id="sec-anggaranSppg" class="hidden space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card-box p-5">
+          <span class="text-xs font-bold text-slate-500">Bahan Baku</span>
+          <p id="ang-bahan-baku" class="text-2xl font-extrabold text-emerald-700 mt-2">Rp 0</p>
+          <p class="text-[11px] text-slate-500 mt-1">Anggaran bahan pangan dapur SPPG</p>
+        </div>
+        <div class="card-box p-5">
+          <span class="text-xs font-bold text-slate-500">Operasional</span>
+          <p id="ang-operasional" class="text-2xl font-extrabold text-yellow-800 mt-2">Rp 0</p>
+          <p class="text-[11px] text-slate-500 mt-1">Termasuk gaji relawan (tanpa Kepala SPPG, Gizi & Akuntan)</p>
+        </div>
+        <div class="card-box p-5">
+          <span class="text-xs font-bold text-slate-500">Sewa Bangunan</span>
+          <p id="ang-sewa-bangunan" class="text-2xl font-extrabold text-slate-900 mt-2">Rp 0</p>
+          <p class="text-[11px] text-slate-500 mt-1">Sewa bangunan dapur SPPG</p>
+        </div>
+      </div>
+
+      <div class="card-box overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="font-extrabold text-slate-900 text-sm">Rincian Anggaran Operasional Dapur SPPG</h3>
+          <button onclick="openAnggaranModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">+ Tambah Anggaran</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-emerald-50/70 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-600">
+                <th class="py-3 px-4">Periode</th>
+                <th class="py-3 px-4">Dapur SPPG</th>
+                <th class="py-3 px-4">Kategori (Bahan Baku / Operasional / Sewa Bangunan)</th>
+                <th class="py-3 px-4">Uraian</th>
+                <th class="py-3 px-4">Nominal / Realisasi</th>
+                <th class="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="ang-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6B. SUB-MENU INVESTOR -->
+    <section id="sec-investor" class="hidden space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="card-box p-5">
+          <span class="text-xs font-bold text-slate-500">Jumlah Investor</span>
+          <p id="inv-kpi-jumlah" class="text-3xl font-extrabold text-slate-900 mt-2">0</p>
+          <p class="text-[11px] text-slate-500 mt-1">Investor terdaftar lintas dapur</p>
+        </div>
+        <div class="rounded-2xl p-5 bg-[#e7f6ec] border border-emerald-200">
+          <span class="text-xs font-bold text-emerald-950">Pendapatan dari Sewa Dapur</span>
+          <p id="inv-kpi-sewa" class="text-2xl font-extrabold text-slate-900 mt-2">Rp 0</p>
+          <p class="text-[11px] text-emerald-800 mt-1">Masuk ke yayasan & dibagi % ke investor</p>
+        </div>
+        <div class="card-box p-5">
+          <span class="text-xs font-bold text-slate-500">Biaya Operasional Yayasan</span>
+          <p id="inv-kpi-op-yayasan" class="text-2xl font-extrabold text-slate-900 mt-2">Rp 0</p>
+          <p class="text-[11px] text-slate-500 mt-1">Beban operasional tingkat yayasan</p>
+        </div>
+        <div class="rounded-2xl p-5 bg-[#fef9c3]/80 border border-yellow-300">
+          <span class="text-xs font-bold text-yellow-950">Persentase Laba Bersih dari Sewa Dapur</span>
+          <p id="inv-kpi-persen-laba" class="text-3xl font-extrabold text-slate-900 mt-2">0%</p>
+          <p id="inv-kpi-laba-rp" class="text-[11px] text-yellow-900 mt-1">Laba bersih: Rp 0</p>
+        </div>
+      </div>
+
+      <div class="card-box p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="inv-form-title" class="text-base font-extrabold text-slate-900">Formulir Tambah Investor Dapur</h2>
+          <button type="button" onclick="resetInvestorForm()" class="text-xs font-bold text-slate-500 hover:text-slate-800">Reset Form</button>
+        </div>
+        <form id="investor-form" onsubmit="submitInvestorForm(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <input type="hidden" id="inv-id">
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nama *</label>
+            <input id="inv-nama" type="text" required placeholder="Nama investor" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">NIK *</label>
+            <input id="inv-nik" type="text" required placeholder="16 digit NIK" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">NPWP *</label>
+            <input id="inv-npwp" type="text" required placeholder="Nomor NPWP" class="ui-input">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">No. Telepon *</label>
+            <input id="inv-telp" type="text" required placeholder="08xxxxxxxxxx" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Email *</label>
+            <input id="inv-email" type="email" required placeholder="investor@email.com" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Dapur SPPG *</label>
+            <select id="inv-dapur" class="ui-input"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Persentase Bagian (%) *</label>
+            <input id="inv-persen" type="number" step="0.1" min="0" max="100" required placeholder="50" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nilai Investasi (Rp) *</label>
+            <input id="inv-nilai" type="number" required placeholder="250000000" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Status *</label>
+            <select id="inv-status" class="ui-input">
+              <option value="Aktif">Aktif</option>
+              <option value="Non-Aktif">Non-Aktif</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2 lg:col-span-3 flex justify-end pt-2">
+            <button type="submit" id="btn-save-inv" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition">
+              Simpan Data Investor
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card-box overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-emerald-50/70 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-600">
+                <th class="py-3 px-4">Investor & Identitas</th>
+                <th class="py-3 px-4">Kontak</th>
+                <th class="py-3 px-4">Dapur SPPG</th>
+                <th class="py-3 px-4">Persentase & Investasi</th>
+                <th class="py-3 px-4">Bagi Hasil Sewa</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="inv-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. UPLOAD LAPORAN HARIAN PDF -->
+    <section id="sec-laporanPdf" class="hidden space-y-6">
+      <div class="card-box p-6">
+        <h2 class="text-base font-extrabold text-slate-900 mb-1">Upload Laporan Harian (PDF)</h2>
+        <p class="text-xs text-slate-500 mb-4">Unggah file laporan harian berformat .pdf ke Google Drive Yayasan Cahaya Wirabangsa.</p>
+        <form id="pdf-form" onsubmit="handlePdfUpload(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Dapur SPPG</label>
+            <select id="pdf-dapur" required class="ui-input"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Laporan</label>
+            <input id="pdf-tanggal" type="date" required class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Judul Laporan</label>
+            <input id="pdf-judul" type="text" required placeholder="Laporan Harian SPPG" class="ui-input">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">File PDF (.pdf)</label>
+            <input id="pdf-file" type="file" accept="application/pdf,.pdf" required class="ui-input bg-white">
+          </div>
+          <div class="md:col-span-2 lg:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Catatan</label>
+            <input id="pdf-catatan" type="text" placeholder="Catatan operasional / distribusi harian" class="ui-input">
+          </div>
+          <div class="flex items-end">
+            <button type="submit" id="btn-upload-pdf" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Upload PDF</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card-box overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-emerald-50/70 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-600">
+                <th class="py-3 px-4">Tanggal</th>
+                <th class="py-3 px-4">Dapur SPPG</th>
+                <th class="py-3 px-4">Judul & File PDF</th>
+                <th class="py-3 px-4">Catatan</th>
+                <th class="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="pdf-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL FORM DAPUR / PENERIMA / SEKOLAH / ANGGARAN -->
+  <div id="modal-box" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="modal-title" class="text-lg font-extrabold text-slate-900">Form Data</h3>
+        <button onclick="closeModalBox()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="modal-body" class="mt-4"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg translate-y-20 opacity-0 transition-all z-50"></div>
+
+  <script>
+    const WILAYAH_MAP = {
+      'DKI Jakarta': {
+        'Jakarta Pusat': {
+          'Cempaka Putih': ['Cempaka Putih Timur', 'Cempaka Putih Barat', 'Rawasari'],
+          'Menteng': ['Menteng', 'Pegangsaan', 'Cikini']
+        },
+        'Jakarta Selatan': {
+          'Kebayoran Lama': ['Cipulir', 'Grogol Selatan', 'Pondok Pinang'],
+          'Tebet': ['Tebet Timur', 'Tebet Barat', 'Manggarai']
+        }
+      },
+      'Jawa Barat': {
+        'Kab. Bandung': {
+          'Lembang': ['Lembang', 'Jayagiri', 'Cikole'],
+          'Cileunyi': ['Cileunyi Kulon', 'Cibiru Hilir']
+        },
+        'Kota Bekasi': {
+          'Bekasi Selatan': ['Pekayon Jaya', 'Jaka Setia']
+        }
+      }
+    };
+
+    let DB = {
+      dapur: [],
+      sekolahPosyandu: [],
+      penerima: [],
+      relawan: [],
+      anggaran: [],
+      investor: [],
+      laporanPdf: []
+    };
+
+    let activeRoute = 'ringkasan';
+
+    function rupiah(n) {
+      return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+    }
+
+    function escAttr(v) {
+      return String(v ?? '').replace(/&/g, '&').replace(/"/g, '"').replace(/</g, '<').replace(/>/g, '>');
+    }
+
+    function encodeObj(obj) {
+      return encodeURIComponent(JSON.stringify(obj));
+    }
+
+    function decodeObj(encoded) {
+      return JSON.parse(decodeURIComponent(encoded));
+    }
+
+    function dapurSelectHtml(selected = '') {
+      return DB.dapur.map(d => `<option value="${escAttr(d.Nama_Dapur)}" ${d.Nama_Dapur === selected ? 'selected' : ''}>${escAttr(d.Nama_Dapur)}</option>`).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      document.getElementById('pdf-tanggal').value = new Date().toISOString().slice(0, 10);
+      initRelawanWilayahSelects();
+      refreshAll();
+    });
+
+    function toggleSub(key) {
+      const box = document.getElementById('sub-' + key);
+      const chev = document.getElementById('chev-' + key);
+      const isHidden = box.classList.contains('hidden');
+      box.classList.toggle('hidden', !isHidden);
+      chev.setAttribute('data-lucide', isHidden ? 'chevron-down' : 'chevron-right');
+      lucide.createIcons();
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+    }
+
+    function selectRoute(route, label) {
+      activeRoute = route;
+      document.getElementById('header-crumb').textContent = label;
+      document.getElementById('header-title').textContent = label;
+
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.sub-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('nav-' + route)?.classList.add('active');
+      document.querySelector(`[data-route="${route}"]`)?.classList.add('active');
+
+      const sections = ['ringkasan', 'kelolaDapur', 'statistikDapur', 'relawan', 'penerima', 'sekolahPosyandu', 'anggaranSppg', 'investor', 'laporanPdf'];
+      sections.forEach(s => {
+        document.getElementById('sec-' + s)?.classList.toggle('hidden', s !== route);
+      });
+
+      const cta = document.getElementById('btn-top-cta');
+      if (route === 'penerima') {
+        cta.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Tambah Penerima</span>`;
+        cta.onclick = () => openPenerimaModal();
+      } else if (route === 'sekolahPosyandu') {
+        cta.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Tambah Sekolah/Posyandu</span>`;
+        cta.onclick = () => openSekolahModal();
+      } else if (route === 'anggaranSppg') {
+        cta.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Tambah Anggaran</span>`;
+        cta.onclick = () => openAnggaranModal();
+      } else {
+        cta.innerHTML = `<i data-lucide="plus" class="w-4 h-4"></i><span>Tambah Dapur SPPG</span>`;
+        cta.onclick = () => openDapurModal();
+      }
+      lucide.createIcons();
+
+      renderActiveSection();
+
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+      }
+    }
+
+    function refreshAll() {
+      const icon = document.getElementById('icon-refresh');
+      icon.classList.add('animate-spin');
+      google.script.run
+        .withSuccessHandler(data => {
+          DB = data || DB;
+          if (data && data.spreadsheetUrl) document.getElementById('sheet-url').href = data.spreadsheetUrl;
+          document.getElementById('badge-pdf').textContent = (DB.laporanPdf || []).length;
+          document.getElementById('rel-dapur').innerHTML = dapurSelectHtml();
+          document.getElementById('inv-dapur').innerHTML = dapurSelectHtml();
+          document.getElementById('pdf-dapur').innerHTML = dapurSelectHtml();
+          renderRingkasan();
+          renderActiveSection();
+          icon.classList.remove('animate-spin');
+          toast('Data tersinkronisasi');
+        })
+        .withFailureHandler(err => {
+          icon.classList.remove('animate-spin');
+          toast('Gagal sinkronisasi: ' + err.message);
+        })
+        .getAllAppData();
+    }
+
+    function renderActiveSection() {
+      if (activeRoute === 'kelolaDapur') renderProfilDapurSelectorAndView();
+      if (activeRoute === 'statistikDapur') initStatistikFiltersAndRender();
+      if (activeRoute === 'relawan') renderRelawanTable();
+      if (activeRoute === 'penerima') renderPenerimaTable();
+      if (activeRoute === 'sekolahPosyandu') renderSekolahTable();
+      if (activeRoute === 'anggaranSppg') renderAnggaranSppg();
+      if (activeRoute === 'investor') renderInvestorSection();
+      if (activeRoute === 'laporanPdf') renderPdfTable();
+    }
+
+    function renderRingkasan() {
+      const totalSewa = (DB.dapur || []).reduce((s, d) => s + (Number(d.Pendapatan_Sewa_Yayasan) || 0), 0);
+      const gajiRelawan = (DB.relawan || []).filter(r => r.Peran_Struktur === 'Relawan').reduce((s, r) => s + (Number(r.Gaji) || 0), 0);
+
+      document.getElementById('sum-dapur').textContent = (DB.dapur || []).length;
+      document.getElementById('sum-penerima').textContent = (DB.penerima || []).length;
+      document.getElementById('sum-penerima-sub').textContent = `${(DB.sekolahPosyandu || []).length} Sekolah & Posyandu sinkron`;
+      document.getElementById('sum-sdm').textContent = (DB.relawan || []).length;
+      document.getElementById('sum-sdm-sub').textContent = `Gaji relawan: ${rupiah(gajiRelawan)}`;
+      document.getElementById('sum-sewa').textContent = rupiah(totalSewa);
+    }
+
+    // ==========================================
+    // KELOLA DAPUR (PROFIL DAPUR)
+    // ==========================================
+    function renderProfilDapurSelectorAndView() {
+      const sel = document.getElementById('sel-profil-dapur');
+      const prev = sel.value;
+      sel.innerHTML = (DB.dapur || []).map(d => `<option value="${escAttr(d.ID)}" ${d.ID === prev ? 'selected' : ''}>${escAttr(d.Kode_SPPG)} • ${escAttr(d.Nama_Dapur)}</option>`).join('');
+      renderProfilDapur();
+    }
+
+    function getSelectedDapurObj() {
+      const id = document.getElementById('sel-profil-dapur').value;
+      return (DB.dapur || []).find(d => d.ID === id) || (DB.dapur || [])[0] || null;
+    }
+
+    function renderProfilDapur() {
+      const d = getSelectedDapurObj();
+      const box = document.getElementById('profil-dapur-container');
+      if (!d) {
+        box.innerHTML = '<div class="card-box p-8 text-center text-slate-500">Belum ada data Dapur SPPG.</div>';
+        return;
+      }
+
+      const relawanList = (DB.relawan || []).filter(r => r.Dapur_SPPG === d.Nama_Dapur);
+      const kelompokList = (DB.sekolahPosyandu || []).filter(s => s.Dapur_SPPG === d.Nama_Dapur);
+      const investorList = (DB.investor || []).filter(inv => inv.Dapur_SPPG === d.Nama_Dapur);
+
+      box.innerHTML = `
+        <div class="card-box p-6 space-y-6">
+          <div class="flex flex-col md:flex-row gap-5 items-start">
+            <div class="w-full md:w-52 h-40 rounded-2xl bg-emerald-50 border border-emerald-200 overflow-hidden flex items-center justify-center shrink-0">
+              ${d.Foto_Dapur_Url
+                ? `<a href="${escAttr(d.Foto_Dapur_Url)}" target="_blank" class="text-xs font-extrabold text-emerald-800 underline p-4 text-center">Lihat Foto Dapur SPPG<br><span class="text-[11px] font-normal text-slate-500">Buka di Google Drive</span></a>`
+                : `<div class="text-center p-3 text-emerald-700"><i data-lucide="image" class="w-8 h-8 mx-auto mb-1 opacity-70"></i><p class="text-xs font-bold">Foto Dapur SPPG</p><p class="text-[10px] text-slate-500">Belum diunggah</p></div>`}
+            </div>
+
+            <div class="flex-1 space-y-3 w-full">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">${escAttr(d.Kode_SPPG)}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-yellow-100 text-yellow-900">${escAttr(d.Status)}</span>
+                  <h2 class="text-xl font-extrabold text-slate-900 mt-1">${escAttr(d.Nama_Dapur)}</h2>
+                  <p class="text-xs font-bold text-emerald-800">${escAttr(d.Nama_Yayasan)}</p>
+                </div>
+                <p class="text-xs text-slate-500">${escAttr(d.Alamat_Lengkap)}, ${escAttr(d.Kelurahan)}, ${escAttr(d.Kecamatan)}, ${escAttr(d.Kabupaten)}, ${escAttr(d.Provinsi)}</p>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                  <p class="text-[11px] font-bold text-emerald-800">Penerima Manfaat</p>
+                  <p class="text-lg font-extrabold text-slate-900">${d.Jumlah_Penerima || 0}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <p class="text-[11px] font-bold text-slate-600">SDM & Relawan</p>
+                  <p class="text-lg font-extrabold text-slate-900">${d.Jumlah_SDM || 0} <span class="text-xs font-semibold text-slate-500">(${d.Jumlah_Relawan || 0} relawan)</span></p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <p class="text-[11px] font-bold text-slate-600">Sekolah / Posyandu</p>
+                  <p class="text-lg font-extrabold text-slate-900">${d.Jumlah_Kelompok || 0}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-yellow-50 border border-yellow-200">
+                  <p class="text-[11px] font-bold text-yellow-900">Sewa ke Yayasan</p>
+                  <p class="text-base font-extrabold text-slate-900">${rupiah(d.Pendapatan_Sewa_Yayasan)}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100 text-sm">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <h3 class="font-extrabold text-slate-900 text-xs uppercase">Penanggung Jawab Utama Dapur</h3>
+              <p><span class="text-slate-500">Kepala SPPG:</span> <b>${escAttr(d.Kepala_SPPG || '-')}</b></p>
+              <p><span class="text-slate-500">Ahli Gizi:</span> <b>${escAttr(d.Ahli_Gizi || '-')}</b></p>
+              <p><span class="text-slate-500">Akuntan:</span> <b>${escAttr(d.Akuntan || '-')}</b></p>
+              <p><span class="text-slate-500">Daftar Relawan:</span> ${escAttr(relawanList.filter(r => r.Peran_Struktur === 'Relawan').map(r => r.Nama_Lengkap).join(', ') || '-')}</p>
+            </div>
+
+            <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-2">
+              <h3 class="font-extrabold text-emerald-950 text-xs uppercase">Sertifikasi, Legalitas & Kelengkapan Juknis BGN</h3>
+              <p><span class="text-slate-600">Sertifikasi BGN:</span> <b>${escAttr(d.Sertifikasi_BGN || '-')}</b></p>
+              <p><span class="text-slate-600">Laik Higiene / Sanitasi:</span> <b>${escAttr(d.Status_Laik_Higiene || '-')}</b></p>
+              <p><span class="text-slate-600">Legalitas Yayasan & Mitra:</span> <b>${escAttr(d.Legalitas_Mitra || '-')}</b></p>
+              <p><span class="text-slate-600">Bangunan & Koordinat:</span> <b>${escAttr(d.Status_Kepemilikan_Bangunan || '-')}</b> (${escAttr(d.Koordinat || '-')})</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div class="p-4 rounded-xl border border-slate-200">
+              <p class="font-extrabold text-slate-900 mb-2">Sekolah & Posyandu Tersinkron (${kelompokList.length})</p>
+              <p class="text-slate-600">${escAttr(kelompokList.map(k => `${k.Nama_Lembaga} (${k.Jenis_Lembaga})`).join(' • ') || 'Belum ada')}</p>
+            </div>
+            <div class="p-4 rounded-xl border border-slate-200">
+              <p class="font-extrabold text-slate-900 mb-2">Investor & Pembagian Sewa Dapur</p>
+              <p class="text-slate-600">${investorList.map(i => `${escAttr(i.Nama)} (${i.Persentase_Bagian}% • ${rupiah(i.Bagi_Hasil_Sewa)})`).join(' • ') || 'Belum ada investor'}</p>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function openDapurModal(d = null) {
+      document.getElementById('modal-title').textContent = d ? 'Edit Profil & Legalitas Dapur SPPG' : 'Tambah Dapur SPPG';
+      document.getElementById('modal-body').innerHTML = `
+        <form onsubmit="submitDapurModal(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <input type="hidden" name="ID" value="${escAttr(d ? d.ID : '')}">
+          <div><label class="block text-xs font-bold mb-1">Kode SPPG *</label><input name="Kode_SPPG" required value="${escAttr(d ? d.Kode_SPPG : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Nama Dapur SPPG *</label><input name="Nama_Dapur" required value="${escAttr(d ? d.Nama_Dapur : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Nama Yayasan *</label><input name="Nama_Yayasan" required value="${escAttr(d ? d.Nama_Yayasan : 'Yayasan Cahaya Wirabangsa')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Status *</label>
+            <select name="Status" class="ui-input">
+              <option value="Beroperasi" ${d && d.Status === 'Beroperasi' ? 'selected' : ''}>Beroperasi</option>
+              <option value="Verifikasi BGN" ${d && d.Status === 'Verifikasi BGN' ? 'selected' : ''}>Verifikasi BGN</option>
+              <option value="Non-Aktif" ${d && d.Status === 'Non-Aktif' ? 'selected' : ''}>Non-Aktif</option>
+            </select>
+          </div>
+          <div><label class="block text-xs font-bold mb-1">Kepala SPPG *</label><input name="Kepala_SPPG" required value="${escAttr(d ? d.Kepala_SPPG : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Ahli Gizi *</label><input name="Ahli_Gizi" required value="${escAttr(d ? d.Ahli_Gizi : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Akuntan *</label><input name="Akuntan" required value="${escAttr(d ? d.Akuntan : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Tarif Sewa / Penerima (Rp) *</label><input type="number" name="Tarif_Sewa_Per_Penerima" required value="${d ? d.Tarif_Sewa_Per_Penerima : 50000}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Sertifikasi Juknis BGN *</label><input name="Sertifikasi_BGN" required value="${escAttr(d ? d.Sertifikasi_BGN : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Status Laik Higiene *</label><input name="Status_Laik_Higiene" required value="${escAttr(d ? d.Status_Laik_Higiene : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Legalitas Mitra / Yayasan *</label><input name="Legalitas_Mitra" required value="${escAttr(d ? d.Legalitas_Mitra : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Status Kepemilikan Bangunan *</label><input name="Status_Kepemilikan_Bangunan" required value="${escAttr(d ? d.Status_Kepemilikan_Bangunan : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Provinsi *</label><input name="Provinsi" required value="${escAttr(d ? d.Provinsi : 'DKI Jakarta')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Kabupaten/Kota *</label><input name="Kabupaten" required value="${escAttr(d ? d.Kabupaten : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Kecamatan *</label><input name="Kecamatan" required value="${escAttr(d ? d.Kecamatan : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Kelurahan *</label><input name="Kelurahan" required value="${escAttr(d ? d.Kelurahan : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Alamat Lengkap *</label><input name="Alamat_Lengkap" required value="${escAttr(d ? d.Alamat_Lengkap : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Koordinat</label><input name="Koordinat" value="${escAttr(d ? d.Koordinat : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Anggaran Bahan Baku (Rp) *</label><input type="number" name="Anggaran_Bahan_Baku" required value="${d ? d.Anggaran_Bahan_Baku : 35000000}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Operasional Non-Gaji Relawan (Rp) *</label><input type="number" name="Anggaran_Operasional_Lain" required value="${d ? d.Anggaran_Operasional_Lain : 7500000}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Biaya Operasional Yayasan (Rp) *</label><input type="number" name="Biaya_Operasional_Yayasan" required value="${d ? d.Biaya_Operasional_Yayasan : 2500000}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Foto Dapur SPPG</label><input id="modal-foto-dapur" type="file" accept="image/*" class="ui-input bg-white"></div>
+          <div class="sm:col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="closeModalBox()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Simpan Dapur</button>
+          </div>
+        </form>
+      `;
+      openModalBox();
+    }
+
+    function submitDapurModal(e) {
+      e.preventDefault();
+      const rec = { Update_Terakhir: new Date().toISOString().slice(0, 10) };
+      new FormData(e.target).forEach((v, k) => { rec[k] = v; });
+
+      const file = document.getElementById('modal-foto-dapur')?.files[0];
+      const send = () => {
+        google.script.run
+          .withSuccessHandler(data => {
+            DB = data || DB;
+            closeModalBox();
+            renderRingkasan();
+            renderActiveSection();
+            toast('Data Dapur SPPG tersimpan');
+          })
+          .withFailureHandler(err => toast('Gagal simpan: ' + err.message))
+          .saveRecord('Dapur_SPPG', rec);
+      };
+
+      if (file) {
+        const r = new FileReader();
+        r.onload = () => {
+          rec._FotoBase64 = r.result.split(',')[1];
+          rec._FotoMime = file.type;
+          rec._FotoName = file.name;
+          send();
+        };
+        r.readAsDataURL(file);
+      } else {
+        send();
+      }
+    }
+
+    // ==========================================
+    // STATISTIK DAPUR
+    // ==========================================
+    function initStatistikFiltersAndRender() {
+      const dapurs = DB.dapur || [];
+      const provs = ['ALL', ...new Set(dapurs.map(d => d.Provinsi).filter(Boolean))];
+      const provSel = document.getElementById('stat-prov');
+      const curProv = provSel.value || 'ALL';
+      provSel.innerHTML = provs.map(p => `<option value="${escAttr(p)}" ${p === curProv ? 'selected' : ''}>${p === 'ALL' ? 'Semua Provinsi' : escAttr(p)}</option>`).join('');
+
+      const kabList = dapurs.filter(d => curProv === 'ALL' || d.Provinsi === curProv).map(d => d.Kabupaten).filter(Boolean);
+      const kabSel = document.getElementById('stat-kab');
+      const curKab = kabSel.value || 'ALL';
+      kabSel.innerHTML = ['ALL', ...new Set(kabList)].map(k => `<option value="${escAttr(k)}" ${k === curKab ? 'selected' : ''}>${k === 'ALL' ? 'Semua Kabupaten/Kota' : escAttr(k)}</option>`).join('');
+
+      const kecList = dapurs.filter(d => (curProv === 'ALL' || d.Provinsi === curProv) && (curKab === 'ALL' || d.Kabupaten === curKab)).map(d => d.Kecamatan).filter(Boolean);
+      const kecSel = document.getElementById('stat-kec');
+      const curKec = kecSel.value || 'ALL';
+      kecSel.innerHTML = ['ALL', ...new Set(kecList)].map(c => `<option value="${escAttr(c)}" ${c === curKec ? 'selected' : ''}>${c === 'ALL' ? 'Semua Kecamatan' : escAttr(c)}</option>`).join('');
+
+      renderStatistikDapur();
+    }
+
+    function resetStatistikFilter() {
+      document.getElementById('stat-prov').value = 'ALL';
+      document.getElementById('stat-kab').value = 'ALL';
+      document.getElementById('stat-kec').value = 'ALL';
+      renderStatistikDapur();
+    }
+
+    function renderStatistikDapur() {
+      const p = document.getElementById('stat-prov').value || 'ALL';
+      const k = document.getElementById('stat-kab').value || 'ALL';
+      const c = document.getElementById('stat-kec').value || 'ALL';
+
+      const dapurs = (DB.dapur || []).filter(d =>
+        (p === 'ALL' || d.Provinsi === p) &&
+        (k === 'ALL' || d.Kabupaten === k) &&
+        (c === 'ALL' || d.Kecamatan === c)
+      );
+      const dapurNames = new Set(dapurs.map(d => d.Nama_Dapur));
+      const sdms = (DB.relawan || []).filter(r => dapurNames.has(r.Dapur_SPPG));
+      const pms = (DB.penerima || []).filter(x => dapurNames.has(x.Dapur_SPPG));
+
+      const kepala = sdms.find(r => r.Peran_Struktur === 'Kepala SPPG');
+      const gizi = sdms.find(r => r.Peran_Struktur === 'Ahli Gizi');
+      const akuntan = sdms.find(r => r.Peran_Struktur === 'Akuntan');
+      const relawans = sdms.filter(r => r.Peran_Struktur === 'Relawan');
+
+      const intiRows = [
+        { role: 'Kepala SPPG', name: kepala ? kepala.Nama_Lengkap : (dapurs[0]?.Kepala_SPPG || 'Belum terisi') },
+        { role: 'Ahli Gizi', name: gizi ? gizi.Nama_Lengkap : (dapurs[0]?.Ahli_Gizi || 'Belum terisi') },
+        { role: 'Akuntan', name: akuntan ? akuntan.Nama_Lengkap : (dapurs[0]?.Akuntan || 'Belum terisi') }
+      ];
+
+      document.getElementById('stat-inti-list').innerHTML = intiRows.map(item => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold text-emerald-700">${escAttr(item.role)}</p>
+            <p class="text-sm font-extrabold text-slate-900">${escAttr(item.name)}</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Tercatat</span>
+        </div>
+      `).join('');
+
+      document.getElementById('stat-sdm-footer').innerHTML = `
+        <span>Total SDM aktif: ${sdms.length} orang (${relawans.length} Relawan)</span>
+        <span class="text-emerald-700">${dapurs.length} Dapur SPPG</span>
+      `;
+
+      const targetPm = Math.max(1, dapurs.length * 3000);
+      const pctPm = Math.min(100, Math.round((pms.length / targetPm) * 100));
+      document.getElementById('stat-bar-pm').style.width = pctPm + '%';
+      document.getElementById('stat-bar-pm-label').textContent = pctPm + '%';
+      document.getElementById('stat-bar-pm-sub').textContent = `${pms.length} penerima manfaat aktif dari target kapasitas ${targetPm}`;
+
+      const pctRel = sdms.length > 0 ? Math.round((relawans.length / sdms.length) * 100) : 0;
+      document.getElementById('stat-bar-rel').style.width = pctRel + '%';
+      document.getElementById('stat-bar-rel-label').textContent = pctRel + '%';
+      document.getElementById('stat-bar-rel-sub').textContent = `${relawans.length} relawan dari ${sdms.length} total SDM dapur`;
+
+      const sample = dapurs[0] || {};
+      const checks = [
+        { label: 'Foto Dapur SPPG', ok: Boolean(sample.Foto_Dapur_Url) },
+        { label: 'Sertifikasi Juknis BGN', ok: Boolean(sample.Sertifikasi_BGN) },
+        { label: 'Status Laik Higiene / Sanitasi', ok: Boolean(sample.Status_Laik_Higiene) },
+        { label: 'Legalitas Yayasan & Mitra', ok: Boolean(sample.Legalitas_Mitra) },
+        { label: 'Status Kepemilikan Bangunan', ok: Boolean(sample.Status_Kepemilikan_Bangunan) },
+        { label: 'Alamat Lengkap Dapur', ok: Boolean(sample.Alamat_Lengkap) },
+        { label: 'Wilayah Administratif (Prov/Kab/Kec/Kel)', ok: Boolean(sample.Provinsi && sample.Kabupaten && sample.Kecamatan && sample.Kelurahan) },
+        { label: 'Titik Koordinat Lokasi', ok: Boolean(sample.Koordinat) }
+      ];
+      const doneCount = checks.filter(c => c.ok).length;
+      document.getElementById('stat-checklist-badge').textContent = `${doneCount}/${checks.length} Lengkap`;
+      document.getElementById('stat-checklist-grid').innerHTML = checks.map(c => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+          <span class="font-semibold text-slate-800">${escAttr(c.label)}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${c.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-yellow-100 text-yellow-900'}">
+            ${c.ok ? 'Lengkap' : 'Perlu Dilengkapi'}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    // ==========================================
+    // RELAWAN & SDM
+    // ==========================================
+    function initRelawanWilayahSelects(vals = {}) {
+      const provSel = document.getElementById('rel-prov');
+      const provs = Object.keys(WILAYAH_MAP);
+      provSel.innerHTML = provs.map(p => `<option value="${escAttr(p)}" ${p === (vals.Provinsi || provs[0]) ? 'selected' : ''}>${escAttr(p)}</option>`).join('');
+      onRelProvChange(vals);
+    }
+
+    function onRelProvChange(vals = {}) {
+      const prov = document.getElementById('rel-prov').value;
+      const kabObj = WILAYAH_MAP[prov] || {};
+      const kabSel = document.getElementById('rel-kab');
+      const firstKab = Object.keys(kabObj)[0] || '';
+      const targetKab = vals.Kabupaten && kabObj[vals.Kabupaten] ? vals.Kabupaten : firstKab;
+      kabSel.innerHTML = Object.keys(kabObj).map(k => `<option value="${escAttr(k)}" ${k === targetKab ? 'selected' : ''}>${escAttr(k)}</option>`).join('');
+      onRelKabChange(vals);
+    }
+
+    function onRelKabChange(vals = {}) {
+      const prov = document.getElementById('rel-prov').value;
+      const kab = document.getElementById('rel-kab').value;
+      const kecObj = (WILAYAH_MAP[prov] && WILAYAH_MAP[prov][kab]) || {};
+      const kecSel = document.getElementById('rel-kec');
+      const firstKec = Object.keys(kecObj)[0] || '';
+      const targetKec = vals.Kecamatan && kecObj[vals.Kecamatan] ? vals.Kecamatan : firstKec;
+      kecSel.innerHTML = Object.keys(kecObj).map(c => `<option value="${escAttr(c)}" ${c === targetKec ? 'selected' : ''}>${escAttr(c)}</option>`).join('');
+      onRelKecChange(vals);
+    }
+
+    function onRelKecChange(vals = {}) {
+      const prov = document.getElementById('rel-prov').value;
+      const kab = document.getElementById('rel-kab').value;
+      const kec = document.getElementById('rel-kec').value;
+      const kelList = ((WILAYAH_MAP[prov] && WILAYAH_MAP[prov][kab]) && WILAYAH_MAP[prov][kab][kec]) || [];
+      const kelSel = document.getElementById('rel-kel');
+      const targetKel = vals.Kelurahan && kelList.includes(vals.Kelurahan) ? vals.Kelurahan : (kelList[0] || '');
+      kelSel.innerHTML = kelList.map(l => `<option value="${escAttr(l)}" ${l === targetKel ? 'selected' : ''}>${escAttr(l)}</option>`).join('');
+    }
+
+    function resetRelawanForm() {
+      document.getElementById('relawan-form').reset();
+      document.getElementById('rel-id').value = '';
+      document.getElementById('rel-form-title').textContent = 'Formulir Tambah Relawan & SDM';
+      initRelawanWilayahSelects();
+    }
+
+    function editRelawanFromEncoded(encoded) {
+      const r = decodeObj(encoded);
+      document.getElementById('rel-id').value = r.ID || '';
+      document.getElementById('rel-nik').value = r.NIK || '';
+      document.getElementById('rel-nama').value = r.Nama_Lengkap || '';
+      document.getElementById('rel-telepon').value = r.Telepon || '';
+      document.getElementById('rel-jk').value = r.Jenis_Kelamin || 'Laki-laki';
+      document.getElementById('rel-tgl-lahir').value = r.Tanggal_Lahir || '';
+      document.getElementById('rel-tmp-lahir').value = r.Tempat_Lahir || '';
+      document.getElementById('rel-nikah').value = r.Status_Pernikahan || 'Belum Menikah';
+      document.getElementById('rel-wni').value = r.Kewarganegaraan || 'WNI';
+      document.getElementById('rel-alamat').value = r.Alamat || '';
+      initRelawanWilayahSelects(r);
+      document.getElementById('rel-peran').value = r.Peran_Struktur || 'Relawan';
+      document.getElementById('rel-dapur').value = r.Dapur_SPPG || '';
+      document.getElementById('rel-gaji').value = r.Gaji || 0;
+      document.getElementById('rel-status').value = r.Status_Aktif || 'Aktif';
+      document.getElementById('rel-form-title').textContent = 'Edit Data Relawan & SDM';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function submitRelawanForm(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-save-rel');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      const rec = {
+        ID: document.getElementById('rel-id').value,
+        NIK: document.getElementById('rel-nik').value,
+        Nama_Lengkap: document.getElementById('rel-nama').value,
+        Telepon: document.getElementById('rel-telepon').value,
+        Jenis_Kelamin: document.getElementById('rel-jk').value,
+        Tanggal_Lahir: document.getElementById('rel-tgl-lahir').value,
+        Tempat_Lahir: document.getElementById('rel-tmp-lahir').value,
+        Status_Pernikahan: document.getElementById('rel-nikah').value,
+        Kewarganegaraan: document.getElementById('rel-wni').value,
+        Alamat: document.getElementById('rel-alamat').value,
+        Provinsi: document.getElementById('rel-prov').value,
+        Kabupaten: document.getElementById('rel-kab').value,
+        Kecamatan: document.getElementById('rel-kec').value,
+        Kelurahan: document.getElementById('rel-kel').value,
+        Peran_Struktur: document.getElementById('rel-peran').value,
+        Dapur_SPPG: document.getElementById('rel-dapur').value,
+        Gaji: Number(document.getElementById('rel-gaji').value) || 0,
+        Status_Aktif: document.getElementById('rel-status').value
+      };
+
+      const ktpFile = document.getElementById('rel-ktp').files[0];
+      const saveNow = () => {
+        google.script.run
+          .withSuccessHandler(data => {
+            DB = data || DB;
+            resetRelawanForm();
+            renderRingkasan();
+            renderRelawanTable();
+            btn.disabled = false;
+            btn.textContent = 'Simpan Data Relawan';
+            toast('Data relawan & SDM tersimpan');
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false;
+            btn.textContent = 'Simpan Data Relawan';
+            toast('Gagal simpan: ' + err.message);
+          })
+          .saveRecord('Relawan_SDM', rec);
+      };
+
+      if (ktpFile) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          rec._KtpBase64 = reader.result.split(',')[1];
+          rec._KtpMime = ktpFile.type;
+          rec._KtpName = ktpFile.name;
+          saveNow();
+        };
+        reader.readAsDataURL(ktpFile);
+      } else {
+        saveNow();
+      }
+    }
+
+    function renderRelawanTable() {
+      const q = (document.getElementById('rel-search').value || '').toLowerCase();
+      const rows = (DB.relawan || []).filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
+      document.getElementById('rel-tbody').innerHTML = rows.length
+        ? rows.map(r => `
+            <tr class="hover:bg-emerald-50/40">
+              <td class="py-3 px-4">
+                <p class="font-bold text-slate-900">${escAttr(r.Nama_Lengkap)}</p>
+                <p class="text-xs text-slate-500">NIK: ${escAttr(r.NIK)} • ${escAttr(r.Jenis_Kelamin)} • ${escAttr(r.Status_Pernikahan)} (${escAttr(r.Kewarganegaraan)})</p>
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-600">
+                <div>Telp: <b>${escAttr(r.Telepon)}</b></div>
+                <div>TTL: ${escAttr(r.Tempat_Lahir)}, ${escAttr(r.Tanggal_Lahir)}</div>
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-600">
+                <div class="font-semibold text-slate-800">${escAttr(r.Alamat)}</div>
+                <div>${escAttr(r.Kelurahan)}, ${escAttr(r.Kecamatan)}, ${escAttr(r.Kabupaten)}, ${escAttr(r.Provinsi)}</div>
+              </td>
+              <td class="py-3 px-4 text-xs">
+                <div class="font-extrabold text-emerald-800">${escAttr(r.Peran_Struktur)} • ${escAttr(r.Dapur_SPPG)}</div>
+                <div class="font-bold text-slate-900">Gaji: ${rupiah(r.Gaji)}</div>
+                <div class="text-[11px] ${r.Masuk_Biaya_Operasional === 'Ya' ? 'text-emerald-700' : 'text-slate-500'}">
+                  ${r.Masuk_Biaya_Operasional === 'Ya' ? 'Masuk Operasional Dapur' : 'Di luar Operasional Dapur'}
+                </div>
+              </td>
+              <td class="py-3 px-4 text-xs">
+                ${r.KTP_Url ? `<a href="${escAttr(r.KTP_Url)}" target="_blank" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 font-bold">Lihat KTP</a>` : '<span class="text-slate-400">Belum ada</span>'}
+              </td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <button onclick="editRelawanFromEncoded('${encodeObj(r)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-yellow-100 text-yellow-900">Edit</button>
+                <button onclick="deleteItem('Relawan_SDM', '${escAttr(r.ID)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700">Hapus</button>
+              </td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada data relawan.</td></tr>';
+    }
+
+    // ==========================================
+    // PENERIMA MANFAAT & SEKOLAH/POSYANDU
+    // ==========================================
+    function renderPenerimaTable() {
+      const q = (document.getElementById('pm-search').value || '').toLowerCase();
+      const rows = (DB.penerima || []).filter(p => !q || JSON.stringify(p).toLowerCase().includes(q));
+      document.getElementById('pm-tbody').innerHTML = rows.length
+        ? rows.map(p => `
+            <tr class="hover:bg-emerald-50/40">
+              <td class="py-3 px-4 font-bold text-slate-900">${escAttr(p.Nama_Penerima)} <span class="block text-xs font-normal text-slate-400">${escAttr(p.NIK_NIS)}</span></td>
+              <td class="py-3 px-4 text-slate-700">${escAttr(p.Kategori)}</td>
+              <td class="py-3 px-4 font-semibold text-emerald-800">${escAttr(p.Sekolah_Posyandu)}</td>
+              <td class="py-3 px-4 text-slate-600">${escAttr(p.Dapur_SPPG)}</td>
+              <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${escAttr(p.Status_Gizi)}</span></td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <button onclick="openPenerimaModal(decodeObj('${encodeObj(p)}'))" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-yellow-100 text-yellow-900">Edit</button>
+                <button onclick="deleteItem('Penerima_Manfaat', '${escAttr(p.ID)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700">Hapus</button>
+              </td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada penerima manfaat.</td></tr>';
+    }
+
+    function openPenerimaModal(p = null) {
+      document.getElementById('modal-title').textContent = p ? 'Edit Penerima Manfaat' : 'Tambah Penerima Manfaat';
+      const sekList = (DB.sekolahPosyandu || []).map(s => `<option value="${escAttr(s.Nama_Lembaga)}">${escAttr(s.Nama_Lembaga)} (${escAttr(s.Jenis_Lembaga)})</option>`).join('');
+      document.getElementById('modal-body').innerHTML = `
+        <form onsubmit="submitSimpleModal(event, 'Penerima_Manfaat')" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <input type="hidden" name="ID" value="${escAttr(p ? p.ID : '')}">
+          <div><label class="block text-xs font-bold mb-1">Nama Penerima *</label><input name="Nama_Penerima" required value="${escAttr(p ? p.Nama_Penerima : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">NIK / NIS *</label><input name="NIK_NIS" required value="${escAttr(p ? p.NIK_NIS : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Kategori *</label><input name="Kategori" required value="${escAttr(p ? p.Kategori : 'Peserta Didik (SD)')}" class="ui-input"></div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Sekolah / Posyandu (Sinkron) *</label>
+            <input list="dl-sekolah" name="Sekolah_Posyandu" required value="${escAttr(p ? p.Sekolah_Posyandu : '')}" class="ui-input">
+            <datalist id="dl-sekolah">${sekList}</datalist>
+          </div>
+          <div><label class="block text-xs font-bold mb-1">Dapur SPPG *</label><select name="Dapur_SPPG" class="ui-input">${dapurSelectHtml(p ? p.Dapur_SPPG : '')}</select></div>
+          <div><label class="block text-xs font-bold mb-1">Wilayah *</label><input name="Wilayah" required value="${escAttr(p ? p.Wilayah : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Status Gizi *</label><input name="Status_Gizi" required value="${escAttr(p ? p.Status_Gizi : 'Normal')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Status *</label><select name="Status" class="ui-input"><option value="Aktif" ${p && p.Status === 'Aktif' ? 'selected' : ''}>Aktif</option><option value="Non-Aktif" ${p && p.Status === 'Non-Aktif' ? 'selected' : ''}>Non-Aktif</option></select></div>
+          <div class="sm:col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="closeModalBox()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Simpan</button>
+          </div>
+        </form>
+      `;
+      openModalBox();
+    }
+
+    function renderSekolahTable() {
+      const q = (document.getElementById('sek-search').value || '').toLowerCase();
+      const rows = (DB.sekolahPosyandu || []).filter(s => !q || JSON.stringify(s).toLowerCase().includes(q));
+      document.getElementById('sek-tbody').innerHTML = rows.length
+        ? rows.map(s => `
+            <tr class="hover:bg-emerald-50/40">
+              <td class="py-3 px-4 font-bold text-slate-900">${escAttr(s.Nama_Lembaga)}</td>
+              <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-900">${escAttr(s.Jenis_Lembaga)}</span></td>
+              <td class="py-3 px-4 text-slate-600">${escAttr(s.Wilayah)}</td>
+              <td class="py-3 px-4 font-semibold text-emerald-800">${escAttr(s.Dapur_SPPG)}</td>
+              <td class="py-3 px-4 text-slate-600">${escAttr(s.Penanggung_Jawab)}</td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <button onclick="openSekolahModal(decodeObj('${encodeObj(s)}'))" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-yellow-100 text-yellow-900">Edit</button>
+                <button onclick="deleteItem('Sekolah_Posyandu', '${escAttr(s.ID)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700">Hapus</button>
+              </td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada data sekolah/posyandu.</td></tr>';
+    }
+
+    function openSekolahModal(s = null) {
+      document.getElementById('modal-title').textContent = s ? 'Edit Sekolah / Posyandu' : 'Tambah Sekolah / Posyandu';
+      document.getElementById('modal-body').innerHTML = `
+        <form onsubmit="submitSimpleModal(event, 'Sekolah_Posyandu')" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <input type="hidden" name="ID" value="${escAttr(s ? s.ID : '')}">
+          <input type="hidden" name="_Old_Nama_Lembaga" value="${escAttr(s ? s.Nama_Lembaga : '')}">
+          <div><label class="block text-xs font-bold mb-1">Nama Sekolah / Posyandu *</label><input name="Nama_Lembaga" required value="${escAttr(s ? s.Nama_Lembaga : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Jenis Lembaga *</label><select name="Jenis_Lembaga" class="ui-input"><option value="Sekolah" ${s && s.Jenis_Lembaga === 'Sekolah' ? 'selected' : ''}>Sekolah</option><option value="Posyandu" ${s && s.Jenis_Lembaga === 'Posyandu' ? 'selected' : ''}>Posyandu</option></select></div>
+          <div><label class="block text-xs font-bold mb-1">Wilayah *</label><input name="Wilayah" required value="${escAttr(s ? s.Wilayah : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Dapur SPPG *</label><select name="Dapur_SPPG" class="ui-input">${dapurSelectHtml(s ? s.Dapur_SPPG : '')}</select></div>
+          <div><label class="block text-xs font-bold mb-1">Penanggung Jawab *</label><input name="Penanggung_Jawab" required value="${escAttr(s ? s.Penanggung_Jawab : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Status *</label><select name="Status" class="ui-input"><option value="Aktif" ${s && s.Status === 'Aktif' ? 'selected' : ''}>Aktif</option><option value="Non-Aktif" ${s && s.Status === 'Non-Aktif' ? 'selected' : ''}>Non-Aktif</option></select></div>
+          <div class="sm:col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="closeModalBox()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Simpan</button>
+          </div>
+        </form>
+      `;
+      openModalBox();
+    }
+
+    // ==========================================
+    // ANGGARAN SPPG & INVESTOR
+    // ==========================================
+    function renderAnggaranSppg() {
+      const list = DB.anggaran || [];
+      const sumKat = kat => list.filter(a => a.Kategori_Anggaran === kat).reduce((s, a) => s + (Number(a.Nominal_Anggaran) || 0), 0);
+      document.getElementById('ang-bahan-baku').textContent = rupiah(sumKat('Bahan Baku'));
+      document.getElementById('ang-operasional').textContent = rupiah(sumKat('Operasional'));
+      document.getElementById('ang-sewa-bangunan').textContent = rupiah(sumKat('Sewa Bangunan'));
+
+      document.getElementById('ang-tbody').innerHTML = list.length
+        ? list.map(a => `
+            <tr class="hover:bg-emerald-50/40">
+              <td class="py-3 px-4 font-semibold text-slate-600">${escAttr(a.Periode)}</td>
+              <td class="py-3 px-4 font-bold text-slate-900">${escAttr(a.Dapur_SPPG)}</td>
+              <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${escAttr(a.Kategori_Anggaran)}</span></td>
+              <td class="py-3 px-4 text-slate-600">${escAttr(a.Uraian)}</td>
+              <td class="py-3 px-4 text-xs">Anggaran: <b>${rupiah(a.Nominal_Anggaran)}</b> • Realisasi: <b class="text-emerald-700">${rupiah(a.Realisasi)}</b></td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <button onclick="openAnggaranModal(decodeObj('${encodeObj(a)}'))" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-yellow-100 text-yellow-900">Edit</button>
+                <button onclick="deleteItem('Anggaran_Dapur', '${escAttr(a.ID)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700">Hapus</button>
+              </td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada anggaran SPPG.</td></tr>';
+    }
+
+    function openAnggaranModal(a = null) {
+      document.getElementById('modal-title').textContent = a ? 'Edit Anggaran SPPG' : 'Tambah Anggaran SPPG';
+      document.getElementById('modal-body').innerHTML = `
+        <form onsubmit="submitSimpleModal(event, 'Anggaran_Dapur')" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <input type="hidden" name="ID" value="${escAttr(a ? a.ID : '')}">
+          <div><label class="block text-xs font-bold mb-1">Periode *</label><input name="Periode" required value="${escAttr(a ? a.Periode : '2026-12')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Dapur SPPG *</label><select name="Dapur_SPPG" class="ui-input">${dapurSelectHtml(a ? a.Dapur_SPPG : '')}</select></div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Kategori Anggaran *</label>
+            <select name="Kategori_Anggaran" class="ui-input">
+              <option value="Bahan Baku" ${a && a.Kategori_Anggaran === 'Bahan Baku' ? 'selected' : ''}>Bahan Baku</option>
+              <option value="Operasional" ${a && a.Kategori_Anggaran === 'Operasional' ? 'selected' : ''}>Operasional</option>
+              <option value="Sewa Bangunan" ${a && a.Kategori_Anggaran === 'Sewa Bangunan' ? 'selected' : ''}>Sewa Bangunan</option>
+            </select>
+          </div>
+          <div><label class="block text-xs font-bold mb-1">Uraian *</label><input name="Uraian" required value="${escAttr(a ? a.Uraian : '')}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Nominal Anggaran (Rp) *</label><input type="number" name="Nominal_Anggaran" required value="${a ? a.Nominal_Anggaran : 0}" class="ui-input"></div>
+          <div><label class="block text-xs font-bold mb-1">Realisasi (Rp) *</label><input type="number" name="Realisasi" required value="${a ? a.Realisasi : 0}" class="ui-input"></div>
+          <div class="sm:col-span-2"><label class="block text-xs font-bold mb-1">Status SPJ *</label><input name="Status_SPJ" required value="${escAttr(a ? a.Status_SPJ : 'Terverifikasi')}" class="ui-input"></div>
+          <div class="sm:col-span-2 flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="closeModalBox()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Simpan</button>
+          </div>
+        </form>
+      `;
+      openModalBox();
+    }
+
+    function renderInvestorSection() {
+      const invList = DB.investor || [];
+      const uniqueInvestors = new Set(invList.map(i => (i.Nama || '').trim().toLowerCase()).filter(Boolean));
+      const pendapatanSewa = (DB.dapur || []).reduce((s, d) => s + (Number(d.Pendapatan_Sewa_Yayasan) || 0), 0);
+      const biayaOpYayasan = (DB.dapur || []).reduce((s, d) => s + (Number(d.Biaya_Operasional_Yayasan) || 0), 0);
+      const labaBersih = pendapatanSewa - biayaOpYayasan;
+      const persenLaba = pendapatanSewa > 0 ? ((labaBersih / pendapatanSewa) * 100).toFixed(1) : 0;
+
+      document.getElementById('inv-kpi-jumlah').textContent = uniqueInvestors.size;
+      document.getElementById('inv-kpi-sewa').textContent = rupiah(pendapatanSewa);
+      document.getElementById('inv-kpi-op-yayasan').textContent = rupiah(biayaOpYayasan);
+      document.getElementById('inv-kpi-persen-laba').textContent = persenLaba + '%';
+      document.getElementById('inv-kpi-laba-rp').textContent = `Laba bersih: ${rupiah(labaBersih)}`;
+
+      document.getElementById('inv-tbody').innerHTML = invList.length
+        ? invList.map(inv => `
+            <tr class="hover:bg-emerald-50/40">
+              <td class="py-3 px-4 font-bold text-slate-900">${escAttr(inv.Nama)} <span class="block text-xs font-normal text-slate-500">NIK: ${escAttr(inv.NIK)} • NPWP: ${escAttr(inv.NPWP)}</span></td>
+              <td class="py-3 px-4 text-xs text-slate-600">${escAttr(inv.No_Telepon)}<br>${escAttr(inv.Email)}</td>
+              <td class="py-3 px-4 font-semibold text-emerald-800">${escAttr(inv.Dapur_SPPG)}</td>
+              <td class="py-3 px-4 text-xs"><span class="px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-900 font-bold">${inv.Persentase_Bagian || 0}%</span> <b class="ml-1">${rupiah(inv.Nilai_Investasi)}</b></td>
+              <td class="py-3 px-4 font-extrabold text-emerald-700">${rupiah(inv.Bagi_Hasil_Sewa)}</td>
+              <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${escAttr(inv.Status)}</span></td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <button onclick="editInvestorFromEncoded('${encodeObj(inv)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-yellow-100 text-yellow-900">Edit</button>
+                <button onclick="deleteItem('Investor_Dapur', '${escAttr(inv.ID)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700">Hapus</button>
+              </td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada data investor.</td></tr>';
+    }
+
+    function resetInvestorForm() {
+      document.getElementById('investor-form').reset();
+      document.getElementById('inv-id').value = '';
+      document.getElementById('inv-form-title').textContent = 'Formulir Tambah Investor Dapur';
+    }
+
+    function editInvestorFromEncoded(encoded) {
+      const inv = decodeObj(encoded);
+      document.getElementById('inv-id').value = inv.ID || '';
+      document.getElementById('inv-nama').value = inv.Nama || '';
+      document.getElementById('inv-nik').value = inv.NIK || '';
+      document.getElementById('inv-npwp').value = inv.NPWP || '';
+      document.getElementById('inv-telp').value = inv.No_Telepon || '';
+      document.getElementById('inv-email').value = inv.Email || '';
+      document.getElementById('inv-dapur').value = inv.Dapur_SPPG || '';
+      document.getElementById('inv-persen').value = inv.Persentase_Bagian || 0;
+      document.getElementById('inv-nilai').value = inv.Nilai_Investasi || 0;
+      document.getElementById('inv-status').value = inv.Status || 'Aktif';
+      document.getElementById('inv-form-title').textContent = 'Edit Data Investor Dapur';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function submitInvestorForm(e) {
+      e.preventDefault();
+      const rec = {
+        ID: document.getElementById('inv-id').value,
+        Nama: document.getElementById('inv-nama').value,
+        NIK: document.getElementById('inv-nik').value,
+        NPWP: document.getElementById('inv-npwp').value,
+        No_Telepon: document.getElementById('inv-telp').value,
+        Email: document.getElementById('inv-email').value,
+        Dapur_SPPG: document.getElementById('inv-dapur').value,
+        Persentase_Bagian: Number(document.getElementById('inv-persen').value) || 0,
+        Nilai_Investasi: Number(document.getElementById('inv-nilai').value) || 0,
+        Status: document.getElementById('inv-status').value
+      };
+
+      google.script.run
+        .withSuccessHandler(data => {
+          DB = data || DB;
+          resetInvestorForm();
+          renderRingkasan();
+          renderInvestorSection();
+          toast('Data investor tersimpan');
+        })
+        .withFailureHandler(err => toast('Gagal simpan: ' + err.message))
+        .saveRecord('Investor_Dapur', rec);
+    }
+
+    // ==========================================
+    // LAPORAN HARIAN PDF & UMUM
+    // ==========================================
+    function handlePdfUpload(e) {
+      e.preventDefault();
+      const file = document.getElementById('pdf-file').files[0];
+      if (!file) return toast('Pilih file PDF terlebih dahulu.');
+      if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+        return toast('Hanya file format PDF (.pdf) yang diperbolehkan.');
+      }
+
+      const btn = document.getElementById('btn-upload-pdf');
+      btn.disabled = true;
+      btn.textContent = 'Mengunggah...';
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const payload = {
+          Dapur_SPPG: document.getElementById('pdf-dapur').value,
+          Tanggal_Laporan: document.getElementById('pdf-tanggal').value,
+          Judul_Laporan: document.getElementById('pdf-judul').value,
+          Catatan: document.getElementById('pdf-catatan').value,
+          fileName: file.name,
+          mimeType: file.type || 'application/pdf',
+          base64Data: reader.result.split(',')[1]
+        };
+
+        google.script.run
+          .withSuccessHandler(data => {
+            DB = data || DB;
+            document.getElementById('badge-pdf').textContent = (DB.laporanPdf || []).length;
+            document.getElementById('pdf-form').reset();
+            document.getElementById('pdf-tanggal').value = new Date().toISOString().slice(0, 10);
+            renderPdfTable();
+            btn.disabled = false;
+            btn.textContent = 'Upload PDF';
+            toast('Laporan PDF berhasil diunggah');
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false;
+            btn.textContent = 'Upload PDF';
+            toast('Gagal upload: ' + err.message);
+          })
+          .uploadLaporanPdf(payload);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderPdfTable() {
+      const rows = DB.laporanPdf || [];
+      document.getElementById('pdf-tbody').innerHTML = rows.length
+        ? rows.map(item => `
+            <tr class="hover:bg-emerald-50/40">
+              <td class="py-3 px-4 font-semibold">${escAttr(item.Tanggal_Laporan)}</td>
+              <td class="py-3 px-4 font-bold text-emerald-800">${escAttr(item.Dapur_SPPG)}</td>
+              <td class="py-3 px-4"><p class="font-bold text-slate-900">${escAttr(item.Judul_Laporan)}</p><p class="text-xs text-slate-500">${escAttr(item.Nama_File_PDF)}</p></td>
+              <td class="py-3 px-4 text-xs text-slate-600">${escAttr(item.Catatan || '-')}</td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <a href="${escAttr(item.Url_PDF)}" target="_blank" class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900">Buka PDF</a>
+                <button onclick="removePdfItem('${escAttr(item.ID)}', '${escAttr(item.File_Id)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700">Hapus</button>
+              </td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada laporan harian PDF.</td></tr>';
+    }
+
+    function removePdfItem(id, fileId) {
+      if (!confirm('Hapus laporan PDF ini?')) return;
+      google.script.run
+        .withSuccessHandler(data => {
+          DB = data || DB;
+          document.getElementById('badge-pdf').textContent = (DB.laporanPdf || []).length;
+          renderPdfTable();
+          toast('Laporan PDF dihapus');
+        })
+        .withFailureHandler(err => toast('Gagal hapus: ' + err.message))
+        .deleteLaporanPdf(id, fileId);
+    }
+
+    function openModalBox() {
+      const m = document.getElementById('modal-box');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeModalBox() {
+      const m = document.getElementById('modal-box');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function submitSimpleModal(e, sheetName) {
+      e.preventDefault();
+      const rec = {};
+      new FormData(e.target).forEach((v, k) => { rec[k] = v; });
+      google.script.run
+        .withSuccessHandler(data => {
+          DB = data || DB;
+          closeModalBox();
+          renderRingkasan();
+          renderActiveSection();
+          toast('Data tersimpan');
+        })
+        .withFailureHandler(err => toast('Gagal simpan: ' + err.message))
+        .saveRecord(sheetName, rec);
+    }
+
+    function deleteItem(sheetName, id) {
+      if (!confirm('Hapus data ini?')) return;
+      google.script.run
+        .withSuccessHandler(data => {
+          DB = data || DB;
+          renderRingkasan();
+          renderActiveSection();
+          toast('Data dihapus');
+        })
+        .withFailureHandler(err => toast('Gagal hapus: ' + err.message))
+        .deleteRecord(sheetName, id);
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => el.classList.add('translate-y-20', 'opacity-0'), 2600);
+    }
+  </script>
+</body>
+</html>

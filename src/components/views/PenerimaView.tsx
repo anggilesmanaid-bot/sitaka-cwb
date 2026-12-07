@@ -18,7 +18,6 @@ interface PenerimaViewProps {
   onOpenCreate: () => void;
   onOpenEdit: (item: PenerimaManfaat) => void;
   onCloseModal: () => void;
-  onOpenCreateSekolah: () => void;
   onSavePenerima: (record: Omit<PenerimaManfaat, 'ID'> & { ID?: string }) => void;
   onDeletePenerima: (id: string) => void;
 }
@@ -32,7 +31,6 @@ export function PenerimaView({
   onOpenCreate,
   onOpenEdit,
   onCloseModal,
-  onOpenCreateSekolah,
   onSavePenerima,
   onDeletePenerima,
 }: PenerimaViewProps) {
@@ -121,15 +119,6 @@ export function PenerimaView({
 
           <button
             type="button"
-            onClick={onOpenCreateSekolah}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100/90 hover:bg-amber-200 text-amber-950 text-xs font-semibold transition-colors whitespace-nowrap"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Sekolah / Posyandu</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onOpenCreate}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors whitespace-nowrap shadow-xs"
           >
@@ -206,7 +195,7 @@ export function PenerimaView({
                           onClick={() => onOpenEdit(p)}
                           title={`Edit ${p.Nama_Penerima}`}
                           aria-label={`Edit ${p.Nama_Penerima}`}
-                          className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -224,7 +213,7 @@ export function PenerimaView({
                           }}
                           title={`Hapus ${p.Nama_Penerima}`}
                           aria-label={`Hapus ${p.Nama_Penerima}`}
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

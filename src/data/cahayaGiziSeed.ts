@@ -481,6 +481,7 @@ export function createInitialDatabase(): AppDatabase {
     porsiHarian: seedPorsiHarian,
     periodeSewa: buildSeedPeriodeSewa(seedPorsiHarian),
     maintenance: buildSeedMaintenance(),
+    keuanganYayasan: buildSeedKeuanganYayasan(),
   };
 }
 
@@ -658,6 +659,66 @@ function buildSeedMaintenance() {
       Teknisi_Vendor: 'Pendingin Sentosa',
       Status: 'Selesai' as const,
       Catatan: 'Penggantian seal karet pintu agar kedap udara',
+    },
+  ];
+}
+
+function buildSeedKeuanganYayasan() {
+  return [
+    {
+      ID: 'KY-01',
+      Tanggal: isoDateDaysAgo(2),
+      Jenis: 'Pemasukan' as const,
+      Kategori: 'Bagi Hasil Sewa Dapur' as const,
+      Uraian: 'Penerimaan bagian pengelola yayasan (20%) sewa Dapur SPPG Cempaka Putih',
+      Nominal: 6780000,
+      Sumber_Tujuan: 'Dapur SPPG Cempaka Putih',
+      Referensi: 'TRF-YYS-2026-01',
+      Status: 'Terverifikasi' as const,
+    },
+    {
+      ID: 'KY-02',
+      Tanggal: isoDateDaysAgo(2),
+      Jenis: 'Pemasukan' as const,
+      Kategori: 'Bagi Hasil Sewa Dapur' as const,
+      Uraian: 'Penerimaan bagian pengelola yayasan (20%) sewa Dapur SPPG Kebayoran Lama',
+      Nominal: 7500000,
+      Sumber_Tujuan: 'Dapur SPPG Kebayoran Lama',
+      Referensi: 'TRF-YYS-2026-02',
+      Status: 'Terverifikasi' as const,
+    },
+    {
+      ID: 'KY-03',
+      Tanggal: isoDateDaysAgo(5),
+      Jenis: 'Pengeluaran' as const,
+      Kategori: 'Gaji Pengurus Yayasan' as const,
+      Uraian: 'Honorarium tim sekretariat, pembina & staf administrasi yayasan',
+      Nominal: 4500000,
+      Sumber_Tujuan: 'Tim Sekretariat Yayasan',
+      Referensi: 'BKK-YYS-011',
+      Status: 'Terverifikasi' as const,
+    },
+    {
+      ID: 'KY-04',
+      Tanggal: isoDateDaysAgo(7),
+      Jenis: 'Pengeluaran' as const,
+      Kategori: 'Operasional Sekretariat' as const,
+      Uraian: 'Listrik, internet, ATK & koordinasi pelaporan kantor sekretariat Limbangan',
+      Nominal: 1650000,
+      Sumber_Tujuan: 'Kantor Sekretariat Garut',
+      Referensi: 'BKK-YYS-012',
+      Status: 'Terverifikasi' as const,
+    },
+    {
+      ID: 'KY-05',
+      Tanggal: isoDateDaysAgo(10),
+      Jenis: 'Pengeluaran' as const,
+      Kategori: 'Legalitas & Perizinan' as const,
+      Uraian: 'Biaya pengurusan perpanjangan dokumen administrasi & verifikasi OSS',
+      Nominal: 1250000,
+      Sumber_Tujuan: 'Notaris & Konsultan Perizinan',
+      Referensi: 'BKK-YYS-013',
+      Status: 'Tercatat' as const,
     },
   ];
 }

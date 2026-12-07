@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Gotham", "Montserrat", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Gotham", "Montserrat", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "SF Pro", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", system-ui, sans-serif;
+  --font-mono: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", system-ui, sans-serif;
 }
 
 @layer base {
@@ -15,6 +15,22 @@
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-report,
+  .font-report h1,
+  .font-report h2,
+  .font-report h3,
+  .font-report h4,
+  .font-report table,
+  .font-report th,
+  .font-report td {
+    font-family: Arial, Helvetica, sans-serif;
   }
 
   .tabular-nums {

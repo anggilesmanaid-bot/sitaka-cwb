@@ -19,6 +19,7 @@ import {
 } from '../../types/cahayaGizi';
 import { formatRupiah } from '../../utils/calculations';
 import { useConfirm } from '../ConfirmDialog';
+import { DateRangeCalendarPicker } from '../DateRangeCalendarPicker';
 import { ExportMenuButton } from '../ExportMenuButton';
 
 interface InvestorViewProps {
@@ -114,25 +115,12 @@ export function InvestorView({
   const [nilai, setNilai] = useState('250000000');
   const [status, setStatus] = useState<AktifStatus>('Aktif');
 
-  const uniqueInvestors = useMemo(
-    () =>
-      new Set(
-        investorList.map((i) => i.Nama.trim().toLowerCase()).filter(Boolean)
-      ).size,
-    [investorList]
-  );
-
   const activeRangeLabel = useMemo(
     () =>
       rangeFrom === rangeTo
         ? formatDateShort(rangeFrom)
         : `${formatDateShort(rangeFrom)} – ${formatDateShort(rangeTo)}`,
     [rangeFrom, rangeTo]
-  );
-
-  const totalPenerimaManfaat = useMemo(
-    () => (penerimaList || []).filter((p) => p.Status !== 'Non-Aktif').length,
-    [penerimaList]
   );
 
   // Unified financial waterfall per Dapur SPPG synchronized directly with Kelola Dapur boards (rangeFrom..rangeTo)
@@ -323,6 +311,48 @@ export function InvestorView({
     return Array.from(map.values()).sort((a, b) => b.totalPendapatan - a.totalPendapatan);
   }, [dapurRangeBreakdown]);
 
+  // Aggregate total revenue for Yayasan across all kitchens matching the calendar filter
+  const rekapYayasan = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        nama: string;
+        totalPendapatan20: number;
+        totalHakYayasan: number;
+        rincianDapur: {
+          dapur: string;
+          bagian20: number;
+          hakYayasan: number;
+          bersih: number;
+        }[];
+      }
+    >();
+
+    for (const card of dapurRangeBreakdown) {
+      const namaYayasan = card.dapur.Nama_Yayasan?.trim() || 'Yayasan Cahaya Wirabangsa';
+      const key = namaYayasan.toLowerCase();
+      const existing = map.get(key) || {
+        key,
+        nama: namaYayasan,
+        totalPendapatan20: 0,
+        totalHakYayasan: 0,
+        rincianDapur: [],
+      };
+      existing.totalPendapatan20 += card.bagianYayasan20;
+      existing.totalHakYayasan += card.sisaUntukYayasan;
+      existing.rincianDapur.push({
+        dapur: card.dapur.Nama_Dapur,
+        bagian20: card.bagianYayasan20,
+        hakYayasan: card.sisaUntukYayasan,
+        bersih: card.bersihDistribusi,
+      });
+      map.set(key, existing);
+    }
+
+    return Array.from(map.values()).sort((a, b) => b.totalPendapatan20 - a.totalPendapatan20);
+  }, [dapurRangeBreakdown]);
+
   const allocatedForDapur = useMemo(() => {
     const targetDapur = dapur || dapurList[0]?.Nama_Dapur || '';
     return investorList
@@ -395,50 +425,26 @@ export function InvestorView({
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
             <Calendar className="w-4 h-4 text-[#15803D]" />
-            <span>Filter Tanggal:</span>
+            <span>Filter Periode:</span>
           </div>
 
-          <div
-            className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-[#ECFDF5] text-[#15803D] border border-emerald-200 text-xs font-semibold"
-            title="Filter semua data dari tanggal ke tanggal"
-          >
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <span className="text-[11px] text-emerald-700/80">Dari</span>
-              <input
-                type="date"
-                value={rangeFrom}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (!val) return;
-                  setRangeFrom(val);
-                  if (val > rangeTo) setRangeTo(val);
-                  setIsCustomRange(true);
-                }}
-                aria-label="Filter dari tanggal"
-                className="bg-transparent font-mono text-xs font-semibold text-[#15803D] focus:outline-none cursor-pointer"
-              />
-            </label>
-            <span className="text-emerald-600/60" aria-hidden="true">
-              –
-            </span>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <span className="text-[11px] text-emerald-700/80">Sampai</span>
-              <input
-                type="date"
-                value={rangeTo}
-                min={rangeFrom}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (!val) return;
-                  setRangeTo(val);
-                  if (val < rangeFrom) setRangeFrom(val);
-                  setIsCustomRange(true);
-                }}
-                aria-label="Filter sampai tanggal"
-                className="bg-transparent font-mono text-xs font-semibold text-[#15803D] focus:outline-none cursor-pointer"
-              />
-            </label>
-          </div>
+          <DateRangeCalendarPicker
+            from={rangeFrom}
+            to={rangeTo}
+            isCustom={isCustomRange}
+            onReset={() => {
+              setIsCustomRange(false);
+              setRangeFrom(dataDateBounds.from);
+              setRangeTo(dataDateBounds.to);
+            }}
+            onChange={(nextFrom, nextTo) => {
+              setRangeFrom(nextFrom);
+              setRangeTo(nextTo);
+              setIsCustomRange(true);
+            }}
+            ariaLabel="Filter rentang tanggal bagi hasil"
+            buttonClassName="inline-flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-xl bg-[#ECFDF5] text-[#15803D] border border-emerald-200 text-xs font-semibold hover:bg-emerald-100/70 transition-colors"
+          />
 
           {isCustomRange && (
             <button
@@ -454,33 +460,14 @@ export function InvestorView({
             </button>
           )}
         </div>
-
-        <span className="text-[11px] text-slate-500">
-          Sewa Kotor (Rp 2.000 × Porsi) − Maintenance = Bersih → Yayasan 20% &amp; Mitra 80%
-        </span>
       </section>
 
-      {/* 5 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-        <div className="glass-panel rounded-2xl p-5">
-          <span className="text-xs font-semibold text-slate-500">Jumlah Mitra</span>
-          <p className="font-display text-3xl font-bold text-slate-900 mt-2 tabular-nums">
-            {uniqueInvestors}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1">Mitra terdaftar lintas dapur</p>
-        </div>
-
-        <div className="glass-panel rounded-2xl p-5 bg-emerald-50/70">
-          <span className="text-xs font-semibold text-[#15803D]">Total Penerima Manfaat</span>
-          <p className="font-display text-3xl font-bold text-slate-900 mt-2 tabular-nums">
-            {totalPenerimaManfaat.toLocaleString('id-ID')}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1">Seluruh SPPG tersinkron</p>
-        </div>
+      {/* 3 KPI Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 
         <div className="glass-panel rounded-2xl p-5 bg-[#ECFDF5]/60">
           <span className="text-xs font-semibold text-[#15803D]">
-            Pendapatan Kotor Sewa Dapur
+            Pendapatan Kotor
           </span>
           <p className="font-display text-2xl font-bold text-slate-900 mt-2 tabular-nums">
             {formatRupiah(pendapatanKotorPeriode)}
@@ -498,7 +485,7 @@ export function InvestorView({
 
         <div className="glass-panel rounded-2xl p-5 bg-amber-50/85">
           <span className="text-xs font-semibold text-amber-900">
-            Pendapatan Bersih (Setelah Maintenance)
+            Pendapatan Bersih
           </span>
           <p className="font-display text-2xl font-bold text-slate-900 mt-2 tabular-nums">
             {formatRupiah(pendapatanBersihPeriode)}
@@ -621,7 +608,7 @@ export function InvestorView({
                           onClick={() => handleEdit(inv)}
                           title={`Edit ${inv.Nama}`}
                           aria-label={`Edit ${inv.Nama}`}
-                          className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -639,7 +626,7 @@ export function InvestorView({
                           }}
                           title={`Hapus ${inv.Nama}`}
                           aria-label={`Hapus ${inv.Nama}`}
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -664,10 +651,6 @@ export function InvestorView({
               Setiap dapur membagi penghasilan bersih: 20% untuk Yayasan Cahaya Wirabangsa dan 80% untuk Mitra sesuai persentase investasinya.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ECFDF5] text-[#15803D] border border-emerald-200 text-xs font-mono font-semibold">
-            <Calendar className="w-3.5 h-3.5 shrink-0" />
-            <span>{activeRangeLabel}</span>
-          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -761,7 +744,7 @@ export function InvestorView({
                       <div>
                         <p className="font-semibold text-slate-900">{inv.Nama}</p>
                         <p className="text-[10px] text-slate-500 font-mono tabular-nums">
-                          {inv.Persentase_Bagian}% × {formatRupiah(item.poolMitra80)} (80% bagian mitra)
+                          {inv.Persentase_Bagian}% × {formatRupiah(item.poolMitra80)}
                         </p>
                       </div>
                       <div className="text-right font-mono tabular-nums">
@@ -797,48 +780,102 @@ export function InvestorView({
           ))}
         </div>
 
-        {/* Rekap Total Pendapatan per Mitra (Akumulasi Lintas Dapur) */}
-        {rekapPerMitra.length > 0 && (
-          <div className="pt-3 border-t border-slate-200/70 space-y-3">
-            <h4 className="font-display font-bold text-slate-800 text-xs uppercase tracking-wider">
-              Rekap Total Pendapatan per Mitra —{' '}
-              {rangeFrom === rangeTo
-                ? formatDateShort(rangeFrom)
-                : `${formatDateShort(rangeFrom)} – ${formatDateShort(rangeTo)}`}
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {rekapPerMitra.map((m) => (
-                <div
-                  key={m.key}
-                  className="bg-white rounded-xl p-3.5 border border-slate-200/80 flex flex-col justify-between gap-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">{m.nama}</p>
-                      <p className="text-[10px] font-mono text-slate-400">NIK: {m.nik}</p>
-                    </div>
-                    <p className="font-mono text-sm font-bold text-[#15803D] tabular-nums">
-                      {formatRupiah(m.totalPendapatan)}
-                    </p>
-                  </div>
-                  <div className="space-y-1 border-t border-slate-100 pt-2">
-                    {m.rincianDapur.map((r, idx) => (
-                      <div
-                        key={`${m.key}-${idx}`}
-                        className="flex items-center justify-between text-[11px] text-slate-600"
-                      >
-                        <span className="truncate pr-2">
-                          {r.dapur} ({r.persen}%)
-                        </span>
-                        <span className="font-mono font-semibold text-slate-800 tabular-nums shrink-0">
-                          {formatRupiah(r.nominal)}
-                        </span>
+        {/* Rekap Total Pendapatan per Mitra & Yayasan (Akumulasi Lintas Dapur) */}
+        {(rekapPerMitra.length > 0 || rekapYayasan.length > 0) && (
+          <div className="pt-3 border-t border-slate-200/70 space-y-4">
+            {rekapPerMitra.length > 0 && (
+              <div className="space-y-3">
+                <h4 className="font-display font-bold text-slate-800 text-xs uppercase tracking-wider">
+                  Rekap Total Pendapatan per Mitra — {activeRangeLabel}
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {rekapPerMitra.map((m) => (
+                    <div
+                      key={m.key}
+                      className="bg-white rounded-xl p-3.5 border border-slate-200/80 flex flex-col justify-between gap-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-slate-900">{m.nama}</p>
+                          <p className="text-[10px] font-mono text-slate-400">NIK: {m.nik}</p>
+                        </div>
+                        <p className="font-mono text-sm font-bold text-[#15803D] tabular-nums">
+                          {formatRupiah(m.totalPendapatan)}
+                        </p>
                       </div>
-                    ))}
-                  </div>
+                      <div className="space-y-1 border-t border-slate-100 pt-2">
+                        {m.rincianDapur.map((r, idx) => (
+                          <div
+                            key={`${m.key}-${idx}`}
+                            className="flex items-center justify-between text-[11px] text-slate-600"
+                          >
+                            <span className="truncate pr-2">
+                              {r.dapur} ({r.persen}%)
+                            </span>
+                            <span className="font-mono font-semibold text-slate-800 tabular-nums shrink-0">
+                              {formatRupiah(r.nominal)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
+
+            {rekapYayasan.length > 0 && (
+              <div className="space-y-3">
+                <h4 className="font-display font-bold text-amber-950 text-xs uppercase tracking-wider">
+                  Rekap Total Pendapatan Yayasan — {activeRangeLabel}
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {rekapYayasan.map((y) => (
+                    <div
+                      key={y.key}
+                      className="bg-amber-50/70 rounded-xl p-3.5 border border-amber-200/80 flex flex-col justify-between gap-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-amber-950">{y.nama}</p>
+                          <p className="text-[10px] font-mono text-amber-800/80">
+                            Bagi Hasil Yayasan (20% Lintas Dapur)
+                          </p>
+                        </div>
+                        <p className="font-mono text-sm font-bold text-amber-900 tabular-nums">
+                          {formatRupiah(y.totalPendapatan20)}
+                        </p>
+                      </div>
+                      <div className="space-y-1 border-t border-amber-200/60 pt-2">
+                        {y.rincianDapur.map((r, idx) => (
+                          <div
+                            key={`${y.key}-${idx}`}
+                            className="flex items-center justify-between text-[11px] text-amber-900/90"
+                          >
+                            <span className="truncate pr-2">{r.dapur} (20%)</span>
+                            <span className="font-mono font-semibold text-amber-950 tabular-nums shrink-0">
+                              {formatRupiah(r.bagian20)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      {y.totalHakYayasan !== y.totalPendapatan20 && (
+                        <div className="flex items-center justify-between border-t border-amber-200/60 pt-1.5 text-[11px] font-mono tabular-nums">
+                          <span className="text-amber-800">Hak Yayasan (setelah alokasi mitra)</span>
+                          <span
+                            className={`font-bold ${
+                              y.totalHakYayasan < 0 ? 'text-rose-600' : 'text-[#15803D]'
+                            }`}
+                          >
+                            {formatRupiah(y.totalHakYayasan)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

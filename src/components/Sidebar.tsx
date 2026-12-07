@@ -1,30 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BarChart3,
   Building2,
   ChefHat,
   ChevronDown,
-  Download,
   FileText,
   Home,
   Landmark,
-  RotateCcw,
   Settings,
   UserCheck,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
-import { DapurComputed, RouteId } from '../types/cahayaGizi';
+import { DapurComputed, KeuanganSubTab, RouteId } from '../types/cahayaGizi';
 
 interface SidebarProps {
   activeRoute: RouteId;
+  keuanganSubTab: KeuanganSubTab;
   pdfCount: number;
   penerimaCount: number;
   dapurList: DapurComputed[];
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSelectRoute: (route: RouteId) => void;
+  onSelectKeuanganSubTab: (sub: KeuanganSubTab) => void;
   onExportDatabase: () => void;
   onResetDatabase: () => void;
   onOpenSettings: () => void;
@@ -41,19 +41,36 @@ interface NavItem {
 
 export function Sidebar({
   activeRoute,
+  keuanganSubTab,
   pdfCount,
   penerimaCount,
   dapurList,
   mobileOpen,
   onCloseMobile,
   onSelectRoute,
-  onExportDatabase,
-  onResetDatabase,
+  onSelectKeuanganSubTab,
   onOpenSettings,
   adminAvatar,
 }: SidebarProps) {
+  const [keuanganExpanded, setKeuanganExpanded] = useState(
+    () => activeRoute === 'anggaranSppg'
+  );
+
+  useEffect(() => {
+    if (activeRoute === 'anggaranSppg') {
+      setKeuanganExpanded(true);
+    }
+  }, [activeRoute]);
+
   const handleNav = (route: RouteId) => {
     onSelectRoute(route);
+    onCloseMobile();
+  };
+
+  const handleSelectKeuanganSub = (sub: KeuanganSubTab) => {
+    onSelectKeuanganSubTab(sub);
+    onSelectRoute('anggaranSppg');
+    setKeuanganExpanded(true);
     onCloseMobile();
   };
 
@@ -76,11 +93,11 @@ export function Sidebar({
       badgeTone: 'blue',
     },
     { id: 'sekolahPosyandu', label: 'Sekolah & Posyandu', icon: Building2 },
-    { id: 'anggaranSppg', label: 'Anggaran SPPG', icon: Wallet },
+    { id: 'anggaranSppg', label: 'Keuangan', icon: Wallet },
     { id: 'investor', label: 'Mitra', icon: Landmark },
     {
       id: 'laporanPdf',
-      label: 'Laporan PDF',
+      label: 'Laporan',
       icon: FileText,
       badge: pdfCount,
       badgeTone: 'rose',
@@ -142,6 +159,74 @@ export function Sidebar({
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeRoute === item.id;
+              const isKeuangan = item.id === 'anggaranSppg';
+
+              if (isKeuangan) {
+                return (
+                  <div key={item.id} className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeRoute === 'anggaranSppg') {
+                          setKeuanganExpanded((prev) => !prev);
+                        } else {
+                          setKeuanganExpanded(true);
+                          onSelectRoute('anggaranSppg');
+                          onCloseMobile();
+                        }
+                      }}
+                      aria-expanded={keuanganExpanded}
+                      className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#15803D] text-white font-semibold shadow-[0_6px_16px_-6px_rgba(21,128,61,0.48)]'
+                          : 'text-slate-600 hover:bg-white/75 hover:text-slate-900'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive ? 'text-white' : 'text-slate-500'
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                          keuanganExpanded ? 'rotate-180' : ''
+                        } ${isActive ? 'text-white/90' : 'text-slate-400'}`}
+                      />
+                    </button>
+
+                    {keuanganExpanded && (
+                      <div className="pl-5 space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectKeuanganSub('yayasan')}
+                          className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] transition-colors whitespace-nowrap ${
+                            isActive && keuanganSubTab === 'yayasan'
+                              ? 'bg-white text-[#15803D] font-semibold shadow-2xs'
+                              : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 font-medium'
+                          }`}
+                        >
+                          <span className="truncate">Keuangan Yayasan</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectKeuanganSub('dapur')}
+                          className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] transition-colors whitespace-nowrap ${
+                            isActive && keuanganSubTab === 'dapur'
+                              ? 'bg-white text-[#15803D] font-semibold shadow-2xs'
+                              : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 font-medium'
+                          }`}
+                        >
+                          <span className="truncate">Keuangan Dapur SPPG</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
               return (
                 <button
                   key={item.id}

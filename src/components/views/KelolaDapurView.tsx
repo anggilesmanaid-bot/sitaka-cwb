@@ -139,13 +139,13 @@ export function KelolaDapurView({
         </div>
       ) : (
         <div className="glass-panel rounded-2xl p-6 space-y-6">
-          <div className="flex flex-col md:flex-row gap-6 items-start">
-            <div className="w-full md:w-56 h-40 rounded-2xl bg-[#ECFDF5] border border-emerald-200/70 overflow-hidden flex items-center justify-center shrink-0">
+          <div className="flex flex-col md:flex-row gap-6 items-stretch">
+            <div className="relative w-full md:w-56 h-48 md:h-auto rounded-2xl bg-[#ECFDF5] border border-emerald-200/70 overflow-hidden flex items-center justify-center shrink-0">
               {selected.Foto_Dapur_Url ? (
                 <img
                   src={selected.Foto_Dapur_Url}
                   alt={`Foto ${selected.Nama_Dapur}`}
-                  className="w-full h-full object-cover"
+                  className="md:absolute md:inset-0 w-full h-full object-cover"
                 />
               ) : (
                 <div className="text-center p-4 text-[#15803D]">
@@ -182,6 +182,10 @@ export function KelolaDapurView({
                   <p className="text-xs font-semibold text-[#15803D]">
                     {selected.Nama_Yayasan}
                   </p>
+                  <p className="text-xs text-slate-500 mt-1 text-left">
+                    {selected.Alamat_Lengkap}, {selected.Kelurahan}, {selected.Kecamatan},{' '}
+                    {selected.Kabupaten}, {selected.Provinsi}
+                  </p>
                 </div>
 
                 <div className="flex flex-col items-start md:items-end gap-2">
@@ -210,17 +214,12 @@ export function KelolaDapurView({
                         }}
                         title={`Hapus ${selected.Nama_Dapur}`}
                         aria-label={`Hapus ${selected.Nama_Dapur}`}
-                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors"
+                        className="p-2 rounded-xl hover:bg-rose-50 text-rose-600 transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )}
                   </div>
-
-                  <p className="text-xs text-slate-500 max-w-sm md:text-right">
-                    {selected.Alamat_Lengkap}, {selected.Kelurahan}, {selected.Kecamatan},{' '}
-                    {selected.Kabupaten}, {selected.Provinsi}
-                  </p>
                 </div>
               </div>
 
@@ -689,7 +688,7 @@ function PenerimaHarianSection({
                             onClick={() => handleEdit(item)}
                             title={`Edit data tanggal ${item.Tanggal}`}
                             aria-label={`Edit data tanggal ${item.Tanggal}`}
-                            className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 transition-colors"
+                            className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -707,7 +706,7 @@ function PenerimaHarianSection({
                             }}
                             title={`Hapus data tanggal ${item.Tanggal}`}
                             aria-label={`Hapus data tanggal ${item.Tanggal}`}
-                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors"
+                            className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1140,7 +1139,7 @@ function MaintenanceDapurSection({
                           onClick={() => handleEdit(item)}
                           title={`Edit ${item.Uraian}`}
                           aria-label={`Edit ${item.Uraian}`}
-                          className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -1158,7 +1157,7 @@ function MaintenanceDapurSection({
                           }}
                           title={`Hapus ${item.Uraian}`}
                           aria-label={`Hapus ${item.Uraian}`}
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

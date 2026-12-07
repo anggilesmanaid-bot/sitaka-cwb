@@ -9,11 +9,21 @@ export type RouteId =
   | 'investor'
   | 'laporanPdf';
 
+export type KeuanganSubTab = 'yayasan' | 'dapur';
 export type DapurStatus = 'Beroperasi' | 'Verifikasi BGN' | 'Non-Aktif';
 export type AktifStatus = 'Aktif' | 'Non-Aktif';
 export type JenisLembaga = 'Sekolah' | 'Posyandu';
 export type PeranStruktur = 'Relawan' | 'Kepala SPPG' | 'Ahli Gizi' | 'Akuntan';
 export type KategoriAnggaran = 'Bahan Baku' | 'Operasional' | 'Sewa Bangunan';
+export type JenisTransaksiYayasan = 'Pemasukan' | 'Pengeluaran';
+export type KategoriKeuanganYayasan =
+  | 'Bagi Hasil Sewa Dapur'
+  | 'Operasional Sekretariat'
+  | 'Gaji Pengurus Yayasan'
+  | 'Legalitas & Perizinan'
+  | 'Donasi & Hibah'
+  | 'Program Sosial & Gizi'
+  | 'Lainnya';
 
 export interface DapurSppg {
   ID: string;
@@ -200,12 +210,25 @@ export interface MaintenanceDapur {
   Catatan?: string;
 }
 
+export interface TransaksiKeuanganYayasan {
+  ID: string;
+  Tanggal: string;
+  Jenis: JenisTransaksiYayasan;
+  Kategori: KategoriKeuanganYayasan;
+  Uraian: string;
+  Nominal: number;
+  Sumber_Tujuan: string;
+  Referensi: string;
+  Status: 'Tercatat' | 'Terverifikasi';
+}
+
 export interface AppDatabase {
   dapur: DapurSppg[];
   sekolahPosyandu: SekolahPosyandu[];
   penerima: PenerimaManfaat[];
   relawan: RelawanSdm[];
   anggaran: AnggaranDapur[];
+  keuanganYayasan?: TransaksiKeuanganYayasan[];
   investor: InvestorDapur[];
   laporanPdf: LaporanPdf[];
   porsiHarian: PorsiHarian[];

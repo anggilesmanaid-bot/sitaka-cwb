@@ -10,6 +10,26 @@ import {
 import { useConfirm } from '../ConfirmDialog';
 import { ExportMenuButton } from '../ExportMenuButton';
 
+interface Provinsi {
+  id: string;
+  name: string;
+}
+interface Kabupaten {
+  id: string;
+  province_id: string;
+  name: string;
+}
+interface Kecamatan {
+  id: string;
+  regency_id: string;
+  name: string;
+}
+interface Kelurahan {
+  id: string;
+  district_id: string;
+  name: string;
+}
+
 interface SekolahPosyanduViewProps {
   sekolahList: SekolahPosyandu[];
   penerimaList: PenerimaManfaat[];
@@ -134,7 +154,7 @@ export function SekolahPosyanduView({
               <tr className="bg-slate-50/80 border-b border-slate-100 text-xs font-semibold text-slate-500">
                 <th className="py-3 px-4">Nama Sekolah / Posyandu</th>
                 <th className="py-3 px-4">Jenis</th>
-                <th className="py-3 px-4">Wilayah</th>
+                <th className="py-3 px-4">Alamat &amp; Wilayah</th>
                 <th className="py-3 px-4">Dapur SPPG</th>
                 <th className="py-3 px-4">Penanggung Jawab</th>
                 <th className="py-3 px-4 text-right">Penerima</th>
@@ -155,7 +175,7 @@ export function SekolahPosyanduView({
                     <td className="py-3 px-4 text-xs font-semibold text-amber-700">
                       {s.Jenis_Lembaga}
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-600">{s.Wilayah}</td>
+                    <td className="py-3 px-4 text-xs text-slate-600 max-w-xs">{s.Wilayah}</td>
                     <td className="py-3 px-4 text-xs font-semibold text-[#15803D]">
                       {s.Dapur_SPPG}
                     </td>
@@ -170,7 +190,7 @@ export function SekolahPosyanduView({
                           onClick={() => onOpenEdit(s)}
                           title={`Edit ${s.Nama_Lembaga}`}
                           aria-label={`Edit ${s.Nama_Lembaga}`}
-                          className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 transition-colors"
+                          className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -188,7 +208,7 @@ export function SekolahPosyanduView({
                           }}
                           title={`Hapus ${s.Nama_Lembaga}`}
                           aria-label={`Hapus ${s.Nama_Lembaga}`}
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors"
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -226,24 +246,99 @@ interface SekolahModalProps {
 function SekolahModal({ isOpen, item, dapurList, onClose, onSave }: SekolahModalProps) {
   const [nama, setNama] = useState('');
   const [jenis, setJenis] = useState<JenisLembaga>('Sekolah');
-  const [wilayah, setWilayah] = useState('');
+
+  // Emsifa API regions state
+  const [provinces, setProvinces] = useState<Provinsi[]>([]);
+  const [regencies, setRegencies] = useState<Kabupaten[]>([]);
+  const [districts, setDistricts] = useState<Kecamatan[]>([]);
+  const [villages, setVillages] = useState<Kelurahan[]>([]);
+
+  const [selectedProvinceId, setSelectedProvinceId] = useState('');
+  const [selectedRegencyId, setSelectedRegencyId] = useState('');
+  const [selectedDistrictId, setSelectedDistrictId] = useState('');
+  const [selectedVillageName, setSelectedVillageName] = useState('');
+  const [detailAlamat, setDetailAlamat] = useState('');
+
   const [dapur, setDapur] = useState('');
   const [pj, setPj] = useState('');
   const [status, setStatus] = useState<AktifStatus>('Aktif');
+
+  // Load provinces on mount
+  useEffect(() => {
+    fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
+      .then((res) => res.json())
+      .then((data: Provinsi[]) => {
+        if (Array.isArray(data)) setProvinces(data);
+      })
+      .catch(() => {
+        // Fallback default province
+        setProvinces([{ id: '32', name: 'JAWA BARAT' }]);
+      });
+  }, []);
+
+  // Load regencies when province changes
+  useEffect(() => {
+    if (!selectedProvinceId) {
+      setRegencies([]);
+      return;
+    }
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${selectedProvinceId}.json`)
+      .then((res) => res.json())
+      .then((data: Kabupaten[]) => {
+        if (Array.isArray(data)) setRegencies(data);
+      })
+      .catch(() => setRegencies([]));
+  }, [selectedProvinceId]);
+
+  // Load districts when regency changes
+  useEffect(() => {
+    if (!selectedRegencyId) {
+      setDistricts([]);
+      return;
+    }
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${selectedRegencyId}.json`)
+      .then((res) => res.json())
+      .then((data: Kecamatan[]) => {
+        if (Array.isArray(data)) setDistricts(data);
+      })
+      .catch(() => setDistricts([]));
+  }, [selectedRegencyId]);
+
+  // Load villages when district changes
+  useEffect(() => {
+    if (!selectedDistrictId) {
+      setVillages([]);
+      return;
+    }
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${selectedDistrictId}.json`)
+      .then((res) => res.json())
+      .then((data: Kelurahan[]) => {
+        if (Array.isArray(data)) setVillages(data);
+      })
+      .catch(() => setVillages([]));
+  }, [selectedDistrictId]);
 
   useEffect(() => {
     if (!isOpen) return;
     if (item) {
       setNama(item.Nama_Lembaga);
       setJenis(item.Jenis_Lembaga);
-      setWilayah(item.Wilayah);
       setDapur(item.Dapur_SPPG);
       setPj(item.Penanggung_Jawab);
       setStatus(item.Status);
+      setDetailAlamat(item.Wilayah || '');
+      setSelectedProvinceId('');
+      setSelectedRegencyId('');
+      setSelectedDistrictId('');
+      setSelectedVillageName('');
     } else {
       setNama('');
       setJenis('Sekolah');
-      setWilayah('');
+      setSelectedProvinceId('');
+      setSelectedRegencyId('');
+      setSelectedDistrictId('');
+      setSelectedVillageName('');
+      setDetailAlamat('');
       setDapur(dapurList[0]?.Nama_Dapur || '');
       setPj('');
       setStatus('Aktif');
@@ -252,14 +347,33 @@ function SekolahModal({ isOpen, item, dapurList, onClose, onSave }: SekolahModal
 
   if (!isOpen) return null;
 
+  const currentProvObj = provinces.find((p) => p.id === selectedProvinceId);
+  const currentRegObj = regencies.find((r) => r.id === selectedRegencyId);
+  const currentDistObj = districts.find((d) => d.id === selectedDistrictId);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const provName = currentProvObj ? currentProvObj.name : '';
+    const kabName = currentRegObj ? currentRegObj.name : '';
+    const kecName = currentDistObj ? currentDistObj.name : '';
+    const kelName = selectedVillageName;
+
+    const parts = [
+      detailAlamat.trim(),
+      kelName ? `Kel. ${kelName}` : '',
+      kecName ? `Kec. ${kecName}` : '',
+      kabName,
+      provName ? `Prov. ${provName}` : '',
+    ].filter(Boolean);
+
+    const constructedWilayah = parts.length > 0 ? parts.join(', ') : item?.Wilayah || 'Garut, Jawa Barat';
+
     onSave({
       ID: item?.ID,
       _Old_Nama_Lembaga: item?.Nama_Lembaga,
       Nama_Lembaga: nama.trim(),
       Jenis_Lembaga: jenis,
-      Wilayah: wilayah.trim(),
+      Wilayah: constructedWilayah,
       Dapur_SPPG: dapur || dapurList[0]?.Nama_Dapur || '',
       Penanggung_Jawab: pj.trim(),
       Status: status,
@@ -278,7 +392,7 @@ function SekolahModal({ isOpen, item, dapurList, onClose, onSave }: SekolahModal
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white/95 backdrop-blur-xl rounded-2xl max-w-xl w-full p-6 border border-white shadow-2xl">
+      <div className="bg-white/95 backdrop-blur-xl rounded-2xl max-w-xl w-full p-6 border border-white shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <h3 className="font-display text-base font-bold text-slate-900">
             {item ? 'Edit Sekolah / Posyandu' : 'Tambah Sekolah / Posyandu'}
@@ -304,6 +418,7 @@ function SekolahModal({ isOpen, item, dapurList, onClose, onSave }: SekolahModal
               className={inputCls}
             />
           </div>
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Jenis Lembaga *
@@ -317,15 +432,103 @@ function SekolahModal({ isOpen, item, dapurList, onClose, onSave }: SekolahModal
               <option value="Posyandu">Posyandu</option>
             </select>
           </div>
+
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Wilayah *</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Provinsi *</label>
+            <select
+              value={selectedProvinceId}
+              onChange={(e) => {
+                setSelectedProvinceId(e.target.value);
+                setSelectedRegencyId('');
+                setSelectedDistrictId('');
+                setSelectedVillageName('');
+              }}
+              className={inputCls}
+            >
+              <option value="">-- Pilih Provinsi --</option>
+              {provinces.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Kabupaten / Kota *
+            </label>
+            <select
+              value={selectedRegencyId}
+              onChange={(e) => {
+                setSelectedRegencyId(e.target.value);
+                setSelectedDistrictId('');
+                setSelectedVillageName('');
+              }}
+              disabled={!selectedProvinceId}
+              className={`${inputCls} disabled:opacity-50`}
+            >
+              <option value="">-- Pilih Kabupaten / Kota --</option>
+              {regencies.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Kecamatan *</label>
+            <select
+              value={selectedDistrictId}
+              onChange={(e) => {
+                setSelectedDistrictId(e.target.value);
+                setSelectedVillageName('');
+              }}
+              disabled={!selectedRegencyId}
+              className={`${inputCls} disabled:opacity-50`}
+            >
+              <option value="">-- Pilih Kecamatan --</option>
+              {districts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Desa / Kelurahan *
+            </label>
+            <select
+              value={selectedVillageName}
+              onChange={(e) => setSelectedVillageName(e.target.value)}
+              disabled={!selectedDistrictId}
+              className={`${inputCls} disabled:opacity-50`}
+            >
+              <option value="">-- Pilih Desa / Kelurahan --</option>
+              {villages.map((v) => (
+                <option key={v.id} value={v.name}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Alamat Lengkap / Jalan *
+            </label>
             <input
               required
-              value={wilayah}
-              onChange={(e) => setWilayah(e.target.value)}
+              value={detailAlamat}
+              onChange={(e) => setDetailAlamat(e.target.value)}
+              placeholder="Contoh: Jl. Pendidikan No. 45 / RT 02 RW 01"
               className={inputCls}
             />
           </div>
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Dapur SPPG *</label>
             <select
@@ -340,6 +543,7 @@ function SekolahModal({ isOpen, item, dapurList, onClose, onSave }: SekolahModal
               ))}
             </select>
           </div>
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Penanggung Jawab *
@@ -351,7 +555,8 @@ function SekolahModal({ isOpen, item, dapurList, onClose, onSave }: SekolahModal
               className={inputCls}
             />
           </div>
-          <div>
+
+          <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-slate-700 mb-1">Status *</label>
             <select
               value={status}

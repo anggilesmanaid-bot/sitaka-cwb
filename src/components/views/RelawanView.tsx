@@ -23,10 +23,25 @@ interface RelawanViewProps {
   onDeleteRelawan: (id: string) => void;
 }
 
-const DEFAULT_PROV = Object.keys(WILAYAH_MAP)[0];
-const DEFAULT_KAB = Object.keys(WILAYAH_MAP[DEFAULT_PROV])[0];
-const DEFAULT_KEC = Object.keys(WILAYAH_MAP[DEFAULT_PROV][DEFAULT_KAB])[0];
-const DEFAULT_KEL = WILAYAH_MAP[DEFAULT_PROV][DEFAULT_KAB][DEFAULT_KEC][0];
+interface Provinsi {
+  id: string;
+  name: string;
+}
+interface Kabupaten {
+  id: string;
+  province_id: string;
+  name: string;
+}
+interface Kecamatan {
+  id: string;
+  regency_id: string;
+  name: string;
+}
+interface Kelurahan {
+  id: string;
+  district_id: string;
+  name: string;
+}
 
 export function RelawanView({
   relawanList,
@@ -52,10 +67,18 @@ export function RelawanView({
   );
   const [wni, setWni] = useState<'WNI' | 'WNA'>('WNI');
   const [alamat, setAlamat] = useState('');
-  const [prov, setProv] = useState(DEFAULT_PROV);
-  const [kab, setKab] = useState(DEFAULT_KAB);
-  const [kec, setKec] = useState(DEFAULT_KEC);
-  const [kel, setKel] = useState(DEFAULT_KEL);
+
+  // Emsifa API regions state
+  const [provinces, setProvinces] = useState<Provinsi[]>([]);
+  const [regencies, setRegencies] = useState<Kabupaten[]>([]);
+  const [districts, setDistricts] = useState<Kecamatan[]>([]);
+  const [villages, setVillages] = useState<Kelurahan[]>([]);
+
+  const [selectedProvinceId, setSelectedProvinceId] = useState('');
+  const [selectedRegencyId, setSelectedRegencyId] = useState('');
+  const [selectedDistrictId, setSelectedDistrictId] = useState('');
+  const [selectedVillageName, setSelectedVillageName] = useState('');
+
   const [peran, setPeran] = useState<PeranStruktur>('Relawan');
   const [dapur, setDapur] = useState(dapurList[0]?.Nama_Dapur || '');
   const [gaji, setGaji] = useState<string>('2200000');
@@ -70,12 +93,59 @@ export function RelawanView({
   const [previewKtp, setPreviewKtp] = useState<RelawanSdm | null>(null);
   const [viewingItem, setViewingItem] = useState<RelawanSdm | null>(null);
 
-  const kabOptions = useMemo(() => Object.keys(WILAYAH_MAP[prov] || {}), [prov]);
-  const kecOptions = useMemo(() => Object.keys((WILAYAH_MAP[prov] || {})[kab] || {}), [prov, kab]);
-  const kelOptions = useMemo(
-    () => ((WILAYAH_MAP[prov] || {})[kab] || {})[kec] || [],
-    [prov, kab, kec]
-  );
+  // Load provinces on mount
+  useEffect(() => {
+    fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
+      .then((res) => res.json())
+      .then((data: Provinsi[]) => {
+        if (Array.isArray(data)) setProvinces(data);
+      })
+      .catch(() => {
+        setProvinces([{ id: '32', name: 'JAWA BARAT' }]);
+      });
+  }, []);
+
+  // Load regencies when province changes
+  useEffect(() => {
+    if (!selectedProvinceId) {
+      setRegencies([]);
+      return;
+    }
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${selectedProvinceId}.json`)
+      .then((res) => res.json())
+      .then((data: Kabupaten[]) => {
+        if (Array.isArray(data)) setRegencies(data);
+      })
+      .catch(() => setRegencies([]));
+  }, [selectedProvinceId]);
+
+  // Load districts when regency changes
+  useEffect(() => {
+    if (!selectedRegencyId) {
+      setDistricts([]);
+      return;
+    }
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/districts/${selectedRegencyId}.json`)
+      .then((res) => res.json())
+      .then((data: Kecamatan[]) => {
+        if (Array.isArray(data)) setDistricts(data);
+      })
+      .catch(() => setDistricts([]));
+  }, [selectedRegencyId]);
+
+  // Load villages when district changes
+  useEffect(() => {
+    if (!selectedDistrictId) {
+      setVillages([]);
+      return;
+    }
+    fetch(`https://www.emsifa.com/api-wilayah-indonesia/api/villages/${selectedDistrictId}.json`)
+      .then((res) => res.json())
+      .then((data: Kelurahan[]) => {
+        if (Array.isArray(data)) setVillages(data);
+      })
+      .catch(() => setVillages([]));
+  }, [selectedDistrictId]);
 
   const resetForm = () => {
     setEditingId('');
@@ -88,40 +158,16 @@ export function RelawanView({
     setNikah('Belum Menikah');
     setWni('WNI');
     setAlamat('');
-    setProv(DEFAULT_PROV);
-    setKab(DEFAULT_KAB);
-    setKec(DEFAULT_KEC);
-    setKel(DEFAULT_KEL);
+    setSelectedProvinceId('');
+    setSelectedRegencyId('');
+    setSelectedDistrictId('');
+    setSelectedVillageName('');
     setPeran('Relawan');
     setDapur(dapurList[0]?.Nama_Dapur || '');
     setGaji('2200000');
     setStatusAktif('Aktif');
     setKtpUrl('');
     setKtpFileName('');
-  };
-
-  const handleProvChange = (nextProv: string) => {
-    setProv(nextProv);
-    const nextKab = Object.keys(WILAYAH_MAP[nextProv] || {})[0] || '';
-    setKab(nextKab);
-    const nextKec = Object.keys((WILAYAH_MAP[nextProv] || {})[nextKab] || {})[0] || '';
-    setKec(nextKec);
-    const nextKel = ((WILAYAH_MAP[nextProv] || {})[nextKab] || {})[nextKec]?.[0] || '';
-    setKel(nextKel);
-  };
-
-  const handleKabChange = (nextKab: string) => {
-    setKab(nextKab);
-    const nextKec = Object.keys((WILAYAH_MAP[prov] || {})[nextKab] || {})[0] || '';
-    setKec(nextKec);
-    const nextKel = ((WILAYAH_MAP[prov] || {})[nextKab] || {})[nextKec]?.[0] || '';
-    setKel(nextKel);
-  };
-
-  const handleKecChange = (nextKec: string) => {
-    setKec(nextKec);
-    const nextKel = ((WILAYAH_MAP[prov] || {})[kab] || {})[nextKec]?.[0] || '';
-    setKel(nextKel);
   };
 
   const handleKtpUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -150,16 +196,10 @@ export function RelawanView({
       setNikah(editingItem.Status_Pernikahan);
       setWni(editingItem.Kewarganegaraan);
       setAlamat(editingItem.Alamat);
-      if (WILAYAH_MAP[editingItem.Provinsi]) {
-        setProv(editingItem.Provinsi);
-        if (WILAYAH_MAP[editingItem.Provinsi][editingItem.Kabupaten]) {
-          setKab(editingItem.Kabupaten);
-          if (WILAYAH_MAP[editingItem.Provinsi][editingItem.Kabupaten][editingItem.Kecamatan]) {
-            setKec(editingItem.Kecamatan);
-            setKel(editingItem.Kelurahan);
-          }
-        }
-      }
+      setSelectedProvinceId('');
+      setSelectedRegencyId('');
+      setSelectedDistrictId('');
+      setSelectedVillageName(editingItem.Kelurahan || '');
       setPeran(editingItem.Peran_Struktur);
       setDapur(editingItem.Dapur_SPPG);
       setGaji(String(editingItem.Gaji));
@@ -171,8 +211,17 @@ export function RelawanView({
     }
   }, [modalOpen, editingItem, dapurList]);
 
+  const currentProvObj = provinces.find((p) => p.id === selectedProvinceId);
+  const currentRegObj = regencies.find((r) => r.id === selectedRegencyId);
+  const currentDistObj = districts.find((d) => d.id === selectedDistrictId);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const provName = currentProvObj ? currentProvObj.name : editingItem?.Provinsi || 'JAWA BARAT';
+    const kabName = currentRegObj ? currentRegObj.name : editingItem?.Kabupaten || 'KABUPATEN GARUT';
+    const kecName = currentDistObj ? currentDistObj.name : editingItem?.Kecamatan || '';
+    const kelName = selectedVillageName || editingItem?.Kelurahan || '';
+
     onSaveRelawan({
       ID: editingId || undefined,
       NIK: nik.trim(),
@@ -184,10 +233,10 @@ export function RelawanView({
       Status_Pernikahan: nikah,
       Kewarganegaraan: wni,
       Alamat: alamat.trim(),
-      Provinsi: prov,
-      Kabupaten: kab,
-      Kecamatan: kec,
-      Kelurahan: kel,
+      Provinsi: provName,
+      Kabupaten: kabName,
+      Kecamatan: kecName,
+      Kelurahan: kelName,
       Peran_Struktur: peran,
       Dapur_SPPG: dapur || dapurList[0]?.Nama_Dapur || '',
       Gaji: Number(gaji) || 0,
@@ -289,6 +338,15 @@ export function RelawanView({
                 }))
               }
             />
+
+            <button
+              type="button"
+              onClick={onOpenCreate}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors whitespace-nowrap shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tambah Relawan</span>
+            </button>
           </div>
         </div>
 
@@ -412,7 +470,7 @@ export function RelawanView({
                           onClick={() => onOpenEdit(r)}
                           title="Edit Data"
                           aria-label={`Edit ${r.Nama_Lengkap}`}
-                          className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -430,7 +488,7 @@ export function RelawanView({
                           }}
                           title="Hapus Data"
                           aria-label={`Hapus ${r.Nama_Lengkap}`}
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -605,27 +663,39 @@ export function RelawanView({
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Provinsi *</label>
                 <select
-                  value={prov}
-                  onChange={(e) => handleProvChange(e.target.value)}
+                  value={selectedProvinceId}
+                  onChange={(e) => {
+                    setSelectedProvinceId(e.target.value);
+                    setSelectedRegencyId('');
+                    setSelectedDistrictId('');
+                    setSelectedVillageName('');
+                  }}
                   className={inputCls}
                 >
-                  {Object.keys(WILAYAH_MAP).map((p) => (
-                    <option key={p} value={p}>
-                      {p}
+                  <option value="">Pilih Provinsi...</option>
+                  {provinces.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Kabupaten *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Kabupaten/Kota *</label>
                 <select
-                  value={kab}
-                  onChange={(e) => handleKabChange(e.target.value)}
+                  value={selectedRegencyId}
+                  onChange={(e) => {
+                    setSelectedRegencyId(e.target.value);
+                    setSelectedDistrictId('');
+                    setSelectedVillageName('');
+                  }}
+                  disabled={!selectedProvinceId}
                   className={inputCls}
                 >
-                  {kabOptions.map((k) => (
-                    <option key={k} value={k}>
-                      {k}
+                  <option value="">Pilih Kabupaten/Kota...</option>
+                  {regencies.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
                     </option>
                   ))}
                 </select>
@@ -633,27 +703,34 @@ export function RelawanView({
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Kecamatan *</label>
                 <select
-                  value={kec}
-                  onChange={(e) => handleKecChange(e.target.value)}
+                  value={selectedDistrictId}
+                  onChange={(e) => {
+                    setSelectedDistrictId(e.target.value);
+                    setSelectedVillageName('');
+                  }}
+                  disabled={!selectedRegencyId}
                   className={inputCls}
                 >
-                  {kecOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  <option value="">Pilih Kecamatan...</option>
+                  {districts.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Kelurahan *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Desa/Kelurahan *</label>
                 <select
-                  value={kel}
-                  onChange={(e) => setKel(e.target.value)}
+                  value={selectedVillageName}
+                  onChange={(e) => setSelectedVillageName(e.target.value)}
+                  disabled={!selectedDistrictId}
                   className={inputCls}
                 >
-                  {kelOptions.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
+                  <option value="">Pilih Desa/Kelurahan...</option>
+                  {villages.map((v) => (
+                    <option key={v.id} value={v.name}>
+                      {v.name}
                     </option>
                   ))}
                 </select>
@@ -899,7 +976,7 @@ export function RelawanView({
                 }}
                 title="Edit Data"
                 aria-label="Edit Data"
-                className="inline-flex items-center justify-center p-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 transition-colors"
+                className="inline-flex items-center justify-center p-2 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
               >
                 <Pencil className="w-4 h-4" />
               </button>

@@ -18,6 +18,7 @@ import {
   AppDatabase,
   DapurSppg,
   InvestorDapur,
+  KeuanganSubTab,
   LaporanPdf,
   MaintenanceDapur,
   PenerimaManfaat,
@@ -26,6 +27,7 @@ import {
   RelawanSdm,
   RouteId,
   SekolahPosyandu,
+  TransaksiKeuanganYayasan,
 } from './types/cahayaGizi';
 import {
   computeDapurRingkasan,
@@ -62,16 +64,16 @@ const ROUTE_TITLES: Record<RouteId, { crumb: string; title: string }> = {
     title: 'Sekolah & Posyandu Tersinkron',
   },
   anggaranSppg: {
-    crumb: 'Anggaran SPPG',
-    title: 'Anggaran Operasional Dapur SPPG',
+    crumb: 'Keuangan',
+    title: 'Keuangan Yayasan & Dapur SPPG',
   },
   investor: {
     crumb: 'Mitra',
     title: 'Mitra & Bagi Hasil Sewa Dapur',
   },
   laporanPdf: {
-    crumb: 'Laporan Harian PDF',
-    title: 'Arsip Laporan Harian (PDF)',
+    crumb: 'Laporan',
+    title: 'Laporan Bulanan & Arsip SPPG (PDF)',
   },
 };
 
@@ -102,6 +104,7 @@ function loadDatabase(): AppDatabase {
           porsiHarian: parsed.porsiHarian || fallback.porsiHarian,
           periodeSewa: parsed.periodeSewa || fallback.periodeSewa,
           maintenance: parsed.maintenance || fallback.maintenance,
+          keuanganYayasan: parsed.keuanganYayasan || fallback.keuanganYayasan,
         };
       }
     }
@@ -122,6 +125,7 @@ interface SearchHit {
 export default function App() {
   const [db, setDb] = useState<AppDatabase>(loadDatabase);
   const [activeRoute, setActiveRoute] = useState<RouteId>('ringkasan');
+  const [keuanganSubTab, setKeuanganSubTab] = useState<KeuanganSubTab>('yayasan');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [syncSpinning, setSyncSpinning] = useState(false);
@@ -506,7 +510,7 @@ export default function App() {
     });
 
     setAnggaranModal({ open: false, editing: null });
-    notify('Data Anggaran SPPG tersimpan');
+    notify('Data Keuangan Dapur SPPG tersimpan');
   };
 
   const handleDeleteAnggaran = (id: string) => {
@@ -515,6 +519,36 @@ export default function App() {
       anggaran: prev.anggaran.filter((a) => a.ID !== id),
     }));
     notify('Data Anggaran dihapus');
+  };
+
+  const handleSaveKeuanganYayasan = (
+    record: Omit<TransaksiKeuanganYayasan, 'ID'> & { ID?: string }
+  ) => {
+    setDb((prev) => {
+      const existing = prev.keuanganYayasan || [];
+      if (record.ID) {
+        return {
+          ...prev,
+          keuanganYayasan: existing.map((t) =>
+            t.ID === record.ID ? { ...t, ...record, ID: record.ID! } : t
+          ),
+        };
+      }
+      const created: TransaksiKeuanganYayasan = {
+        ...record,
+        ID: generateId('KY'),
+      };
+      return { ...prev, keuanganYayasan: [created, ...existing] };
+    });
+    notify('Transaksi Keuangan Yayasan tersimpan');
+  };
+
+  const handleDeleteKeuanganYayasan = (id: string) => {
+    setDb((prev) => ({
+      ...prev,
+      keuanganYayasan: (prev.keuanganYayasan || []).filter((t) => t.ID !== id),
+    }));
+    notify('Transaksi Keuangan Yayasan dihapus');
   };
 
   const handleSaveInvestor = (record: Omit<InvestorDapur, 'ID'> & { ID?: string }) => {
@@ -696,18 +730,31 @@ export default function App() {
     notify('Data dikembalikan ke setelan awal');
   };
 
-  const headerMeta = ROUTE_TITLES[activeRoute];
+  const headerMeta =
+    activeRoute === 'anggaranSppg'
+      ? keuanganSubTab === 'yayasan'
+        ? {
+            crumb: 'Keuangan · Keuangan Yayasan',
+            title: 'Keuangan Yayasan Cahaya Wirabangsa',
+          }
+        : {
+            crumb: 'Keuangan · Keuangan Dapur SPPG',
+            title: 'Keuangan & Anggaran Dapur SPPG',
+          }
+      : ROUTE_TITLES[activeRoute];
 
   return (
     <div className="min-h-screen aisle-canvas text-slate-900 flex">
       <Sidebar
         activeRoute={activeRoute}
+        keuanganSubTab={keuanganSubTab}
         pdfCount={db.laporanPdf.length}
         penerimaCount={db.penerima.length}
         dapurList={dapurComputed}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onSelectRoute={(route) => setActiveRoute(route)}
+        onSelectKeuanganSubTab={(sub) => setKeuanganSubTab(sub)}
         onExportDatabase={handleExportDatabase}
         onResetDatabase={handleResetDatabase}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -851,7 +898,10 @@ export default function App() {
                 investorList={investorComputed}
                 porsiHarianList={db.porsiHarian}
                 onSavePorsiHarian={handleSavePorsiHarian}
-                onNavigate={(route) => setActiveRoute(route)}
+                onNavigate={(route) => {
+                  if (route === 'anggaranSppg') setKeuanganSubTab('dapur');
+                  setActiveRoute(route);
+                }}
               />
             )}
 
@@ -909,10 +959,6 @@ export default function App() {
                 onOpenCreate={() => setPenerimaModal({ open: true, editing: null })}
                 onOpenEdit={(item) => setPenerimaModal({ open: true, editing: item })}
                 onCloseModal={() => setPenerimaModal({ open: false, editing: null })}
-                onOpenCreateSekolah={() => {
-                  setActiveRoute('sekolahPosyandu');
-                  setSekolahModal({ open: true, editing: null });
-                }}
                 onSavePenerima={handleSavePenerima}
                 onDeletePenerima={handleDeletePenerima}
               />
@@ -935,8 +981,12 @@ export default function App() {
 
             {activeRoute === 'anggaranSppg' && (
               <AnggaranView
+                activeSubTab={keuanganSubTab}
+                onChangeSubTab={setKeuanganSubTab}
                 anggaranList={db.anggaran}
+                keuanganYayasanList={db.keuanganYayasan || []}
                 dapurList={dapurComputed}
+                maintenanceList={db.maintenance || []}
                 modalOpen={anggaranModal.open}
                 editingItem={anggaranModal.editing}
                 onOpenCreate={() => setAnggaranModal({ open: true, editing: null })}
@@ -944,6 +994,8 @@ export default function App() {
                 onCloseModal={() => setAnggaranModal({ open: false, editing: null })}
                 onSaveAnggaran={handleSaveAnggaran}
                 onDeleteAnggaran={handleDeleteAnggaran}
+                onSaveKeuanganYayasan={handleSaveKeuanganYayasan}
+                onDeleteKeuanganYayasan={handleDeleteKeuanganYayasan}
               />
             )}
 
@@ -966,6 +1018,13 @@ export default function App() {
               <LaporanPdfView
                 laporanList={db.laporanPdf}
                 dapurList={dapurComputed}
+                penerimaList={db.penerima}
+                relawanList={db.relawan}
+                anggaranList={db.anggaran}
+                investorList={investorComputed}
+                porsiHarianList={db.porsiHarian}
+                maintenanceList={db.maintenance || []}
+                periodeSewaList={db.periodeSewa || []}
                 onUploadPdf={handleUploadPdf}
                 onDeletePdf={handleDeletePdf}
                 onNotify={notify}

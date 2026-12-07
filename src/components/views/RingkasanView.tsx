@@ -1,16 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowDownRight,
   ArrowUpRight,
   Calendar,
+  CheckCircle2,
   ChefHat,
+  Download,
+  Eye,
+  FileText,
+  Handshake,
   Pencil,
   Plus,
+  Trash2,
+  Upload,
   UserCheck,
   Users,
   Utensils,
-  Wallet,
   X,
+  XCircle,
 } from 'lucide-react';
 import {
   AnggaranDapur,
@@ -23,6 +29,16 @@ import {
   SekolahPosyandu,
 } from '../../types/cahayaGizi';
 import { formatRupiah } from '../../utils/calculations';
+import {
+  DEFAULT_LEGALITAS_ITEMS,
+  formatFileSizeLabel,
+  LegalitasDocumentPreviewModal,
+  LegalitasItem,
+  LegalitasYayasanPanel,
+  loadLegalitasItems,
+  saveLegalitasItems,
+} from '../LegalitasYayasanPanel';
+import { PengurusYayasanPanel } from '../PengurusYayasanPanel';
 
 interface RingkasanViewProps {
   dapurList: DapurComputed[];
@@ -109,6 +125,50 @@ const CATEGORY_DOTS = [
   'bg-amber-500',
 ];
 
+interface FoundationProfile {
+  idYayasan: string;
+  namaYayasan: string;
+  subjudul: string;
+  ketuaYayasan: string;
+  legalitas: string;
+  alamat: string;
+  kotaProvinsi: string;
+  email: string;
+  telepon: string;
+  deskripsi: string;
+}
+
+const FOUNDATION_PROFILE_STORAGE_KEY = 'sitaka_profil_yayasan_v1';
+
+const DEFAULT_FOUNDATION_PROFILE: FoundationProfile = {
+  idYayasan: 'YYS-CW-001',
+  namaYayasan: 'Yayasan Cahaya Wirabangsa',
+  subjudul: 'Penyelenggara Satuan Pelayanan Pemenuhan Gizi (SPPG)',
+  ketuaYayasan: 'R. Rizal Alam Arsyad, S.H.',
+  legalitas: 'Mitra Program Makan Bergizi Gratis (MBG)',
+  alamat: 'Jl. Inpres No. 28 Desa Limbangan Tengah, Kec. Bl. Limbangan',
+  kotaProvinsi: 'Kabupaten Garut, Jawa Barat 44186',
+  email: 'wirabangsacahaya@gmail.com',
+  telepon: '0852-2083-5798',
+  deskripsi:
+    'Lembaga nirlaba pengelola unit dapur SPPG yang menyelenggarakan pemenuhan gizi terstandar bagi peserta didik, balita, ibu hamil, dan ibu menyusui melalui tata kelola operasional, relawan, dan kemitraan yang akuntabel.',
+};
+
+function loadFoundationProfile(): FoundationProfile {
+  try {
+    const raw = localStorage.getItem(FOUNDATION_PROFILE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<FoundationProfile>;
+      if (parsed && typeof parsed.namaYayasan === 'string') {
+        return { ...DEFAULT_FOUNDATION_PROFILE, ...parsed };
+      }
+    }
+  } catch {
+    // Fallback to default foundation profile
+  }
+  return DEFAULT_FOUNDATION_PROFILE;
+}
+
 export function RingkasanView({
   dapurList,
   penerimaList,
@@ -123,6 +183,10 @@ export function RingkasanView({
 }: RingkasanViewProps) {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIso);
   const [chartTab, setChartTab] = useState<'7Hari' | 'Sasaran' | 'Dapur'>('7Hari');
+  const [profilYayasan, setProfilYayasan] = useState<FoundationProfile>(loadFoundationProfile);
+  const [legalitasItems, setLegalitasItems] = useState<LegalitasItem[]>(loadLegalitasItems);
+  const [profilModalOpen, setProfilModalOpen] = useState(false);
+  const [logoError, setLogoError] = useState(false);
   const [porsiModal, setPorsiModal] = useState<{
     open: boolean;
     dapurName: string;
@@ -132,6 +196,29 @@ export function RingkasanView({
     dapurName: dapurList[0]?.Nama_Dapur || '',
     record: null,
   });
+
+  const handleSaveLegalitas = (nextItems: LegalitasItem[]) => {
+    setLegalitasItems(nextItems);
+    saveLegalitasItems(nextItems);
+  };
+
+  const handleRefreshLegalitas = () => {
+    setLegalitasItems(loadLegalitasItems());
+  };
+
+  const handleSaveFoundationProfile = (
+    nextProfile: FoundationProfile,
+    nextLegalitas: LegalitasItem[]
+  ) => {
+    setProfilYayasan(nextProfile);
+    try {
+      localStorage.setItem(FOUNDATION_PROFILE_STORAGE_KEY, JSON.stringify(nextProfile));
+    } catch {
+      // Ignore storage quota errors
+    }
+    handleSaveLegalitas(nextLegalitas);
+    setProfilModalOpen(false);
+  };
 
   useEffect(() => {
     if (openPorsiModalTrigger === 0) return;
@@ -153,6 +240,24 @@ export function RingkasanView({
   const labaMarginPct = totalSewa > 0 ? Math.round((labaBersihSewa / totalSewa) * 100) : 0;
 
   const operatingCount = dapurList.filter((d) => d.Status === 'Beroperasi').length;
+
+  const uniqueMitraCount = useMemo(
+    () =>
+      new Set(
+        investorList
+          .map((i) => (i.NIK || i.Nama).trim().toLowerCase())
+          .filter(Boolean)
+      ).size,
+    [investorList]
+  );
+  const activeMitraCount = useMemo(
+    () => investorList.filter((i) => i.Status === 'Aktif').length,
+    [investorList]
+  );
+  const totalInvestasiMitra = useMemo(
+    () => investorList.reduce((s, i) => s + (Number(i.Nilai_Investasi) || 0), 0),
+    [investorList]
+  );
 
   // Daily portion rows mapped per Dapur SPPG for the selectedDate
   const porsiPerDapur = useMemo(() => {
@@ -259,6 +364,91 @@ export function RingkasanView({
 
   return (
     <div className="space-y-5">
+      {/* Row 0: Profil & Informasi Yayasan */}
+      <section
+        aria-label="Profil Yayasan"
+        className="aisle-card rounded-2xl p-6"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="w-14 h-14 rounded-2xl border border-slate-200/80 bg-white overflow-hidden flex items-center justify-center shrink-0">
+              {!logoError ? (
+                <img
+                  src="/assets/aistudio/WhatsApp_Image_2026-06-23_at_10.38.33_0e4a54d2.jpeg"
+                  alt={`Logo ${profilYayasan.namaYayasan}`}
+                  referrerPolicy="no-referrer"
+                  onError={() => setLogoError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="font-display text-base font-bold text-[#15803D]">CW</span>
+              )}
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-medium text-slate-500 tabular-nums">
+                ID Yayasan: <span className="font-semibold text-slate-700">{profilYayasan.idYayasan}</span> · {profilYayasan.subjudul}
+              </p>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 tracking-tight text-balance">
+                {profilYayasan.namaYayasan}
+              </h2>
+              <p className="text-[13px] text-slate-600 leading-relaxed max-w-3xl">
+                {profilYayasan.deskripsi}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setProfilModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Pencil className="w-3.5 h-3.5 text-slate-500" />
+              <span>Edit Profil</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-5 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-400">Ketua Yayasan</p>
+            <p className="mt-1 text-[13px] font-semibold text-slate-900 truncate">
+              {profilYayasan.ketuaYayasan}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 truncate">{profilYayasan.legalitas}</p>
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-400">Alamat Sekretariat</p>
+            <p className="mt-1 text-[13px] font-semibold text-slate-900">
+              {profilYayasan.alamat}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 truncate">
+              {profilYayasan.kotaProvinsi}
+            </p>
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-400">Kontak Resmi</p>
+            <p className="mt-1 text-[13px] font-semibold text-slate-900 tabular-nums truncate">
+              {profilYayasan.telepon}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 truncate">{profilYayasan.email}</p>
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-400">Cakupan Operasional</p>
+            <p className="mt-1 text-[13px] font-semibold text-slate-900 tabular-nums">
+              {operatingCount} dari {dapurList.length} Dapur Beroperasi
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 tabular-nums truncate">
+              {sekolahList.length} sekolah &amp; posyandu · {totalTargetHari.toLocaleString('id-ID')} porsi/hari
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Row 1: 4 Equal Clean White KPI Cards matching user request */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Component 1: Jumlah Dapur */}
@@ -330,34 +520,39 @@ export function RingkasanView({
           </div>
         </div>
 
-        {/* Component 4: Tindakan (Actions) */}
+        {/* Component 4: Jumlah Mitra */}
         <div className="aisle-card rounded-2xl p-5 flex flex-col justify-between gap-3">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-[13px] font-medium text-slate-500">Tindakan Cepat</p>
-            <div className="w-9 h-9 rounded-xl bg-[#15803D] text-white flex items-center justify-center shrink-0">
-              <Plus className="w-4 h-4" />
+            <p className="text-[13px] font-medium text-slate-500">Jumlah Mitra</p>
+            <div className="w-9 h-9 rounded-xl bg-[#ECFDF5] text-[#15803D] flex items-center justify-center shrink-0">
+              <Handshake className="w-4 h-4" />
             </div>
           </div>
-          <div className="space-y-1.5 pt-1">
-            <button
-              type="button"
-              onClick={() => onNavigate('kelolaDapur')}
-              className="w-full text-left text-xs font-semibold text-[#15803D] hover:underline flex items-center justify-between"
-            >
-              <span>+ Kelola Dapur &amp; Porsi</span>
-              <span className="text-slate-400 font-normal">→</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('penerima')}
-              className="w-full text-left text-xs font-semibold text-[#15803D] hover:underline flex items-center justify-between"
-            >
-              <span>+ Data Penerima Manfaat</span>
-              <span className="text-slate-400 font-normal">→</span>
-            </button>
+          <div>
+            <p className="font-display text-2xl font-bold text-slate-900 tabular-nums tracking-tight">
+              {uniqueMitraCount.toLocaleString('id-ID')}
+            </p>
+            <p className="mt-1.5 text-xs flex items-center gap-1.5 tabular-nums">
+              <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-600">
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                {activeMitraCount}
+              </span>
+              <span className="text-slate-400 truncate">
+                aktif · {formatRupiah(totalInvestasiMitra)}
+              </span>
+            </p>
           </div>
         </div>
       </div>
+
+      {/* Legalitas Yayasan (Persyaratan Pendirian Yayasan di Indonesia) */}
+      <LegalitasYayasanPanel
+        idYayasan={profilYayasan.idYayasan}
+        namaYayasan={profilYayasan.namaYayasan}
+        items={legalitasItems}
+        onSaveItems={handleSaveLegalitas}
+        onRefreshItems={handleRefreshLegalitas}
+      />
 
       {/* Row 2: 12-Col Split -> Smooth Royal-Blue Spline Chart (Left 8) + Porsi Harian Dapur (Right 4) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
@@ -806,168 +1001,8 @@ export function RingkasanView({
         </section>
       </div>
 
-      {/* Row 4: Full-Width Data Porsi Harian Setiap Dapur SPPG Table */}
-      <section
-        aria-label="Data Porsi Harian Setiap Dapur SPPG"
-        className="aisle-card rounded-2xl overflow-hidden"
-      >
-        <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-[15px] font-bold text-slate-900">
-              Data Porsi Harian Setiap Dapur SPPG
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Target porsi, realisasi distribusi harian, dan menu per dapur
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="relative flex items-center">
-              <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value || getTodayIso())}
-                aria-label="Pilih tanggal porsi harian"
-                className="pl-8 pr-2.5 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:bg-white focus:outline-none focus:border-[#15803D]"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                setPorsiModal({
-                  open: true,
-                  dapurName: dapurList[0]?.Nama_Dapur || '',
-                  record:
-                    porsiHarianList.find(
-                      (p) =>
-                        p.Tanggal === selectedDate &&
-                        p.Dapur_SPPG === (dapurList[0]?.Nama_Dapur || '')
-                    ) || null,
-                })
-              }
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors whitespace-nowrap shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Catat Porsi</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-semibold text-slate-500">
-                <th className="py-3 px-6">Dapur SPPG</th>
-                <th className="py-3 px-4 text-right">Target</th>
-                <th className="py-3 px-4 text-right">Tersalurkan</th>
-                <th className="py-3 px-4 text-right">Cadangan</th>
-                <th className="py-3 px-4">Menu Harian</th>
-                <th className="py-3 px-6 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
-              {porsiPerDapur.map(({ dapur, entry, target, tersalurkan, cadangan, menu }) => {
-                const pct =
-                  target > 0 ? Math.min(100, Math.round((tersalurkan / target) * 100)) : 0;
-                return (
-                  <tr key={dapur.ID} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 px-6">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
-                            tersalurkan > 0 ? 'bg-[#15803D]' : 'bg-slate-300'
-                          }`}
-                        />
-                        <div>
-                          <p className="font-semibold text-slate-900">{dapur.Nama_Dapur}</p>
-                          <p className="text-[11px] text-slate-400 font-mono tabular-nums">
-                            {dapur.Kode_SPPG} · {dapur.Jumlah_Kelompok} lembaga
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono text-slate-700 tabular-nums">
-                      {target.toLocaleString('id-ID')}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <span className="font-mono font-bold text-[#15803D] tabular-nums">
-                        {tersalurkan.toLocaleString('id-ID')}
-                      </span>
-                      <div className="mt-1 ml-auto w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            pct >= 95
-                              ? 'bg-emerald-500'
-                              : pct > 0
-                                ? 'bg-[#15803D]'
-                                : 'bg-slate-300'
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono text-slate-600 tabular-nums">
-                      {cadangan.toLocaleString('id-ID')}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-600 max-w-[220px]">
-                      {menu ? (
-                        <span className="line-clamp-2">{menu}</span>
-                      ) : (
-                        <span className="text-slate-400 italic">Belum dicatat</span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-6 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPorsiModal({
-                            open: true,
-                            dapurName: dapur.Nama_Dapur,
-                            record: entry,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#ECFDF5] hover:bg-emerald-100 text-[#15803D] transition-colors"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span>{entry ? 'Edit' : 'Input'}</span>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="px-6 py-3 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-slate-600">
-            <Utensils className="w-3.5 h-3.5 text-[#15803D]" />
-            <span>
-              Total porsi tanggal <strong className="font-mono">{selectedDate}</strong>
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
-            <span className="text-slate-500">
-              Target:{' '}
-              <strong className="text-slate-900">{totalTargetHari.toLocaleString('id-ID')}</strong>
-            </span>
-            <span className="text-slate-500">
-              Tersalurkan:{' '}
-              <strong className="text-[#15803D]">
-                {totalTersalurkanHari.toLocaleString('id-ID')} ({capaianHariPct}%)
-              </strong>
-            </span>
-            <span className="text-slate-500">
-              Cadangan:{' '}
-              <strong className="text-slate-900">
-                {totalCadanganHari.toLocaleString('id-ID')}
-              </strong>
-            </span>
-          </div>
-        </div>
-      </section>
+      {/* Row 4: Data Pengurus Yayasan */}
+      <PengurusYayasanPanel namaYayasan={profilYayasan.namaYayasan} />
 
       {/* Modal Input / Edit Porsi Harian */}
       <PorsiHarianModal
@@ -982,6 +1017,14 @@ export function RingkasanView({
           onSavePorsiHarian(payload);
           setPorsiModal((prev) => ({ ...prev, open: false }));
         }}
+      />
+
+      <ProfilYayasanModal
+        isOpen={profilModalOpen}
+        profile={profilYayasan}
+        legalitasItems={legalitasItems}
+        onClose={() => setProfilModalOpen(false)}
+        onSave={handleSaveFoundationProfile}
       />
     </div>
   );
@@ -1213,6 +1256,408 @@ function PorsiHarianModal({
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+interface ProfilYayasanModalProps {
+  isOpen: boolean;
+  profile: FoundationProfile;
+  legalitasItems: LegalitasItem[];
+  onClose: () => void;
+  onSave: (profile: FoundationProfile, legalitas: LegalitasItem[]) => void;
+}
+
+function ProfilYayasanModal({
+  isOpen,
+  profile,
+  legalitasItems,
+  onClose,
+  onSave,
+}: ProfilYayasanModalProps) {
+  const [form, setForm] = useState<FoundationProfile>(profile);
+  const [docs, setDocs] = useState<LegalitasItem[]>(legalitasItems);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<LegalitasItem | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setForm(profile);
+      setDocs(legalitasItems);
+      setUploadError(null);
+      setPreviewDoc(null);
+    }
+  }, [isOpen, profile, legalitasItems]);
+
+  if (!isOpen) return null;
+
+  const inputCls =
+    'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-[#15803D]';
+
+  const updateDoc = (id: string, patch: Partial<LegalitasItem>) => {
+    setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+  };
+
+  const handleUploadDocFile = (id: string, file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setUploadError(
+        `Ukuran berkas "${file.name}" melebihi batas 2 MB. Kompres atau pilih berkas lain.`
+      );
+      return;
+    }
+    setUploadError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      updateDoc(id, {
+        fileName: file.name,
+        fileDataUrl: dataUrl,
+        fileSizeLabel: formatFileSizeLabel(file.size),
+        terpenuhi: true,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(
+      {
+        idYayasan: form.idYayasan.trim() || DEFAULT_FOUNDATION_PROFILE.idYayasan,
+        namaYayasan: form.namaYayasan.trim() || DEFAULT_FOUNDATION_PROFILE.namaYayasan,
+        subjudul: form.subjudul.trim() || DEFAULT_FOUNDATION_PROFILE.subjudul,
+        ketuaYayasan: form.ketuaYayasan.trim() || DEFAULT_FOUNDATION_PROFILE.ketuaYayasan,
+        legalitas: form.legalitas.trim() || DEFAULT_FOUNDATION_PROFILE.legalitas,
+        alamat: form.alamat.trim() || DEFAULT_FOUNDATION_PROFILE.alamat,
+        kotaProvinsi: form.kotaProvinsi.trim() || DEFAULT_FOUNDATION_PROFILE.kotaProvinsi,
+        email: form.email.trim() || DEFAULT_FOUNDATION_PROFILE.email,
+        telepon: form.telepon.trim() || DEFAULT_FOUNDATION_PROFILE.telepon,
+        deskripsi: form.deskripsi.trim() || DEFAULT_FOUNDATION_PROFILE.deskripsi,
+      },
+      docs
+    );
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-profil-yayasan-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 border border-slate-200/80 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <h3 id="modal-profil-yayasan-title" className="font-display text-base font-bold text-slate-900">
+            Edit Informasi &amp; Profil Yayasan
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup modal"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              ID Yayasan *
+            </label>
+            <input
+              type="text"
+              required
+              value={form.idYayasan}
+              onChange={(e) => setForm((prev) => ({ ...prev, idYayasan: e.target.value }))}
+              className={`${inputCls} tabular-nums`}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Nama Yayasan *
+            </label>
+            <input
+              type="text"
+              required
+              value={form.namaYayasan}
+              onChange={(e) => setForm((prev) => ({ ...prev, namaYayasan: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Ketua Yayasan *
+            </label>
+            <input
+              type="text"
+              required
+              value={form.ketuaYayasan}
+              onChange={(e) => setForm((prev) => ({ ...prev, ketuaYayasan: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Keterangan Kemitraan / Legalitas
+            </label>
+            <input
+              type="text"
+              value={form.legalitas}
+              onChange={(e) => setForm((prev) => ({ ...prev, legalitas: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Subjudul / Peran Lembaga
+            </label>
+            <input
+              type="text"
+              value={form.subjudul}
+              onChange={(e) => setForm((prev) => ({ ...prev, subjudul: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              No. Telepon / WhatsApp
+            </label>
+            <input
+              type="text"
+              value={form.telepon}
+              onChange={(e) => setForm((prev) => ({ ...prev, telepon: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Email Resmi
+            </label>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Alamat Sekretariat
+            </label>
+            <input
+              type="text"
+              value={form.alamat}
+              onChange={(e) => setForm((prev) => ({ ...prev, alamat: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Kabupaten / Kota &amp; Kode Pos
+            </label>
+            <input
+              type="text"
+              value={form.kotaProvinsi}
+              onChange={(e) => setForm((prev) => ({ ...prev, kotaProvinsi: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Profil Singkat Yayasan
+            </label>
+            <textarea
+              rows={3}
+              value={form.deskripsi}
+              onChange={(e) => setForm((prev) => ({ ...prev, deskripsi: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+
+          {/* Upload Dokumen Legalitas Yayasan */}
+          <div className="sm:col-span-2 pt-3 border-t border-slate-100 space-y-3">
+            <div>
+              <h4 className="font-display text-xs font-bold text-slate-900">
+                Upload Dokumen Legalitas Yayasan
+              </h4>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Unggah salinan Akta Notaris, SK Kemenkumham, NPWP, NIB/OSS, Domisili, dan Rekening Yayasan (PDF/JPG/PNG, maks. 2 MB per berkas).
+              </p>
+            </div>
+
+            {uploadError && (
+              <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-800 flex items-center justify-between gap-2">
+                <span>{uploadError}</span>
+                <button
+                  type="button"
+                  onClick={() => setUploadError(null)}
+                  className="text-rose-500 hover:text-rose-800 shrink-0"
+                  aria-label="Tutup peringatan"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {docs.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/55 p-3 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">
+                        {doc.namaDokumen}
+                      </p>
+                      <p className="text-[10.5px] text-slate-500 truncate">{doc.shortLabel}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateDoc(doc.id, { terpenuhi: !doc.terpenuhi })}
+                      title="Ubah status kelengkapan dokumen"
+                      className={`inline-flex items-center gap-1 text-[10.5px] font-semibold shrink-0 ${
+                        doc.terpenuhi ? 'text-[#15803D]' : 'text-[#E11D48]'
+                      }`}
+                    >
+                      {doc.terpenuhi ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5" />
+                      )}
+                      <span>{doc.terpenuhi ? 'Terpenuhi' : 'Belum'}</span>
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={doc.nomorDokumen}
+                    onChange={(e) => updateDoc(doc.id, { nomorDokumen: e.target.value })}
+                    placeholder={`Nomor ${doc.shortLabel}...`}
+                    aria-label={`Nomor ${doc.namaDokumen}`}
+                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-900 tabular-nums focus:outline-none focus:border-[#15803D]"
+                  />
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span className="text-[11px] text-slate-600 truncate">
+                        {doc.fileName
+                          ? `${doc.fileName}${doc.fileSizeLabel ? ` (${doc.fileSizeLabel})` : ''}`
+                          : 'Belum ada file'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {doc.fileDataUrl && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc(doc)}
+                            title="Lihat berkas"
+                            aria-label={`Lihat berkas ${doc.shortLabel}`}
+                            className="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"
+                          >
+                            <Eye className="w-3 h-3" />
+                          </button>
+                          <a
+                            href={doc.fileDataUrl}
+                            download={doc.fileName || `${doc.id}.pdf`}
+                            title="Unduh berkas"
+                            aria-label={`Unduh berkas ${doc.shortLabel}`}
+                            className="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"
+                          >
+                            <Download className="w-3 h-3" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDoc(doc.id, {
+                                fileName: undefined,
+                                fileDataUrl: undefined,
+                                fileSizeLabel: undefined,
+                              })
+                            }
+                            title="Hapus berkas"
+                            aria-label={`Hapus berkas ${doc.shortLabel}`}
+                            className="p-1 rounded-lg text-rose-500 hover:bg-rose-50"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </>
+                      )}
+
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#ECFDF5] hover:bg-emerald-100 text-[#15803D] text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap">
+                        <Upload className="w-3 h-3" />
+                        <span>{doc.fileName ? 'Ganti' : 'Upload'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png,.webp"
+                          onChange={(e) => {
+                            handleUploadDocFile(doc.id, e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => {
+                setForm(DEFAULT_FOUNDATION_PROFILE);
+                setDocs(DEFAULT_LEGALITAS_ITEMS);
+              }}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+              Kembalikan Default
+            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold"
+              >
+                Simpan Profil
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      {previewDoc?.fileDataUrl && (
+        <LegalitasDocumentPreviewModal
+          doc={previewDoc}
+          onClose={() => setPreviewDoc(null)}
+        />
+      )}
     </div>
   );
 }

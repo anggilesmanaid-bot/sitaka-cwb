@@ -57,7 +57,7 @@ interface SettingsModalProps {
   onDeleteAccount: (accountId: string) => void;
   onLogout: () => void;
   cloudBackupMeta?: CloudBackupMeta | null;
-  cloudSyncStatus?: 'idle' | 'saving' | 'saved' | 'error';
+  cloudSyncStatus?: 'idle' | 'connecting' | 'saving' | 'synced' | 'error';
   cloudSyncError?: string;
   initialTab?: 'admin' | 'access' | 'theme' | 'data';
   onCloudBackup?: () => Promise<
@@ -891,7 +891,7 @@ export function SettingsModal({
                           Backup &amp; Restore Cloud (Firebase Firestore)
                         </p>
                         <p className="text-[11px] text-slate-600 mt-0.5">
-                          Cadangkan dan pulihkan seluruh data aplikasi ke dokumen{' '}
+                          Sinkronisasi real-time &amp; auto-backup otomatis ke dokumen{' '}
                           <span className="font-mono font-semibold">backups/latest</span> tanpa
                           menghapus penyimpanan lokal.
                         </p>
@@ -931,12 +931,24 @@ export function SettingsModal({
                         </strong>
                         {cloudBackupMeta?.updatedBy ? ` · oleh ${cloudBackupMeta.updatedBy}` : ''}
                       </span>
-                      <span className="font-semibold text-[#15803D]">
+                      <span
+                        className={`font-semibold ${
+                          cloudSyncStatus === 'error'
+                            ? 'text-rose-600'
+                            : cloudSyncStatus === 'saving'
+                              ? 'text-amber-700'
+                              : cloudSyncStatus === 'connecting'
+                                ? 'text-slate-500'
+                                : 'text-[#15803D]'
+                        }`}
+                      >
                         {cloudSyncStatus === 'saving'
                           ? 'Menyimpan ke Cloud...'
                           : cloudSyncStatus === 'error'
-                            ? 'Sinkronisasi bermasalah'
-                            : 'Auto-backup aktif (jeda 3 dtk)'}
+                            ? 'Gagal sinkronisasi'
+                            : cloudSyncStatus === 'connecting'
+                              ? 'Menghubungkan...'
+                              : 'Tersinkronisasi (Real-time · Auto 3 dtk)'}
                       </span>
                     </div>
                   )}

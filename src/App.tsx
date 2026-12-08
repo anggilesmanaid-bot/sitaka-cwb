@@ -16,6 +16,7 @@ import {
   fetchCloudBackupMeta,
   getCachedCloudBackupMeta,
   restoreFromFirebase,
+  subscribeToCloudBackup,
 } from './services/backupService';
 import { AnggaranView } from './components/views/AnggaranView';
 import { InventoriView } from './components/views/InventoriView';
@@ -122,13 +123,43 @@ const ROUTE_TITLES: Record<RouteId, { crumb: string; title: string }> = {
   },
 };
 
+function normalizeDatabase(parsed?: Partial<AppDatabase> | null): AppDatabase {
+  const fallback = createInitialDatabase();
+  if (!parsed || !Array.isArray(parsed.dapur)) {
+    return fallback;
+  }
+  return {
+    dapur: parsed.dapur,
+    sekolahPosyandu: parsed.sekolahPosyandu || fallback.sekolahPosyandu,
+    penerima: parsed.penerima || fallback.penerima,
+    relawan: parsed.relawan || fallback.relawan,
+    anggaran: parsed.anggaran || fallback.anggaran,
+    investor: parsed.investor || fallback.investor,
+    laporanPdf: parsed.laporanPdf || fallback.laporanPdf,
+    porsiHarian: parsed.porsiHarian || fallback.porsiHarian,
+    periodeSewa: parsed.periodeSewa || fallback.periodeSewa,
+    maintenance: parsed.maintenance || fallback.maintenance,
+    keuanganYayasan: parsed.keuanganYayasan || fallback.keuanganYayasan,
+    dompetYayasan: parsed.dompetYayasan || fallback.dompetYayasan,
+    inventoriYayasan: parsed.inventoriYayasan || fallback.inventoriYayasan,
+    inventoriDapur: parsed.inventoriDapur || fallback.inventoriDapur,
+    kategoriInventoriYayasan:
+      parsed.kategoriInventoriYayasan && parsed.kategoriInventoriYayasan.length > 0
+        ? parsed.kategoriInventoriYayasan
+        : fallback.kategoriInventoriYayasan,
+    kategoriInventoriDapur:
+      parsed.kategoriInventoriDapur && parsed.kategoriInventoriDapur.length > 0
+        ? parsed.kategoriInventoriDapur
+        : fallback.kategoriInventoriDapur,
+  };
+}
+
 function loadDatabase(): AppDatabase {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppDatabase>;
       if (parsed && Array.isArray(parsed.dapur)) {
-        const fallback = createInitialDatabase();
         const migratedFlag = localStorage.getItem('cahaya_gizi_sewa_2000_v1');
         let dapurList = parsed.dapur;
         if (!migratedFlag) {
@@ -138,30 +169,7 @@ function loadDatabase(): AppDatabase {
           }));
           localStorage.setItem('cahaya_gizi_sewa_2000_v1', '1');
         }
-        return {
-          dapur: dapurList,
-          sekolahPosyandu: parsed.sekolahPosyandu || fallback.sekolahPosyandu,
-          penerima: parsed.penerima || fallback.penerima,
-          relawan: parsed.relawan || fallback.relawan,
-          anggaran: parsed.anggaran || fallback.anggaran,
-          investor: parsed.investor || fallback.investor,
-          laporanPdf: parsed.laporanPdf || fallback.laporanPdf,
-          porsiHarian: parsed.porsiHarian || fallback.porsiHarian,
-          periodeSewa: parsed.periodeSewa || fallback.periodeSewa,
-          maintenance: parsed.maintenance || fallback.maintenance,
-          keuanganYayasan: parsed.keuanganYayasan || fallback.keuanganYayasan,
-          dompetYayasan: parsed.dompetYayasan || fallback.dompetYayasan,
-          inventoriYayasan: parsed.inventoriYayasan || fallback.inventoriYayasan,
-          inventoriDapur: parsed.inventoriDapur || fallback.inventoriDapur,
-          kategoriInventoriYayasan:
-            parsed.kategoriInventoriYayasan && parsed.kategoriInventoriYayasan.length > 0
-              ? parsed.kategoriInventoriYayasan
-              : fallback.kategoriInventoriYayasan,
-          kategoriInventoriDapur:
-            parsed.kategoriInventoriDapur && parsed.kategoriInventoriDapur.length > 0
-              ? parsed.kategoriInventoriDapur
-              : fallback.kategoriInventoriDapur,
-        };
+        return normalizeDatabase({ ...parsed, dapur: dapurList });
       }
     }
   } catch {
@@ -208,16 +216,18 @@ export default function App() {
     getCachedCloudBackupMeta
   );
   const [cloudSyncState, setCloudSyncState] = useState<{
-    status: 'idle' | 'saving' | 'saved' | 'error';
+    status: 'idle' | 'connecting' | 'saving' | 'synced' | 'error';
     error?: string;
-  }>({ status: 'idle' });
+  }>(() => ({ status: isFirebaseConfigured() ? 'connecting' : 'idle' }));
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Refs for 3-second debounced auto-backup
+  // Refs for 3-second debounced auto-backup & real-time loop prevention
   const latestDbRef = useRef<AppDatabase>(db);
   const latestUserRef = useRef<AuthSession | null>(currentUser);
   const isInitialDbMountRef = useRef(true);
-  const skipNextAutoBackupRef = useRef(false);
+  const skipAutoBackupForDbRef = useRef<AppDatabase | null>(null);
+  const isApplyingCloudRef = useRef(false);
+  const hasReceivedInitialSnapshotRef = useRef(false);
   const autoBackupTimerRef = useRef<number | null>(null);
   const autoBackupInFlightRef = useRef(false);
   const autoBackupQueuedRef = useRef(false);
@@ -280,7 +290,7 @@ export default function App() {
         pengurus: loadPengurusYayasan(),
       });
       setCloudBackupMeta(meta);
-      setCloudSyncState({ status: 'saved' });
+      setCloudSyncState({ status: 'synced' });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Gagal sinkronisasi otomatis ke Cloud Firestore.';
@@ -296,6 +306,7 @@ export default function App() {
 
   const scheduleAutoCloudBackup = useCallback(() => {
     if (!isFirebaseConfigured()) return;
+    if (isApplyingCloudRef.current) return;
     if (autoBackupTimerRef.current !== null) {
       window.clearTimeout(autoBackupTimerRef.current);
     }
@@ -318,8 +329,9 @@ export default function App() {
       return;
     }
 
-    if (skipNextAutoBackupRef.current) {
-      skipNextAutoBackupRef.current = false;
+    if (db === skipAutoBackupForDbRef.current || isApplyingCloudRef.current) {
+      skipAutoBackupForDbRef.current = null;
+      isApplyingCloudRef.current = false;
       return;
     }
 
@@ -328,6 +340,7 @@ export default function App() {
 
   useEffect(() => {
     const handlePengurusUpdated = () => {
+      if (isApplyingCloudRef.current) return;
       scheduleAutoCloudBackup();
     };
     window.addEventListener('sitaka-pengurus-updated', handlePengurusUpdated);
@@ -335,6 +348,74 @@ export default function App() {
       window.removeEventListener('sitaka-pengurus-updated', handlePengurusUpdated);
     };
   }, [scheduleAutoCloudBackup]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured()) return;
+
+    const unsubscribe = subscribeToCloudBackup(
+      (event) => {
+        const isFirst = !hasReceivedInitialSnapshotRef.current;
+        hasReceivedInitialSnapshotRef.current = true;
+
+        if (event.meta) {
+          setCloudBackupMeta(event.meta);
+        }
+
+        if (!event.exists) {
+          if (autoBackupTimerRef.current === null && !autoBackupInFlightRef.current) {
+            setCloudSyncState({ status: 'synced' });
+          }
+          return;
+        }
+
+        if (event.isFromSelf) {
+          if (autoBackupTimerRef.current === null && !autoBackupInFlightRef.current) {
+            setCloudSyncState({ status: 'synced' });
+          }
+          return;
+        }
+
+        if (event.data) {
+          if (autoBackupTimerRef.current !== null) {
+            window.clearTimeout(autoBackupTimerRef.current);
+            autoBackupTimerRef.current = null;
+          }
+
+          const normalized = normalizeDatabase(event.data);
+          const hasDbChanges =
+            JSON.stringify(latestDbRef.current) !== JSON.stringify(normalized);
+
+          if (hasDbChanges) {
+            isApplyingCloudRef.current = true;
+            skipAutoBackupForDbRef.current = normalized;
+            setDb(normalized);
+            if (!isFirst) {
+              setToastMsg('Data diperbarui real-time dari Cloud');
+            }
+          }
+
+          if (Array.isArray(event.pengurus)) {
+            const incomingPengurus = event.pengurus as PengurusYayasan[];
+            const currentPengurus = loadPengurusYayasan();
+            if (JSON.stringify(currentPengurus) !== JSON.stringify(incomingPengurus)) {
+              savePengurusYayasan(incomingPengurus, { silent: true });
+            }
+          }
+        }
+
+        if (autoBackupTimerRef.current === null && !autoBackupInFlightRef.current) {
+          setCloudSyncState({ status: 'synced' });
+        }
+      },
+      (err) => {
+        setCloudSyncState({ status: 'error', error: err.message });
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -1204,8 +1285,10 @@ export default function App() {
 
   const handleSync = () => {
     setSyncSpinning(true);
-    skipNextAutoBackupRef.current = true;
-    setDb(loadDatabase());
+    const reloaded = loadDatabase();
+    isApplyingCloudRef.current = true;
+    skipAutoBackupForDbRef.current = reloaded;
+    setDb(reloaded);
     window.setTimeout(() => {
       setSyncSpinning(false);
       notify('Data tersinkronisasi');
@@ -1260,7 +1343,7 @@ export default function App() {
         pengurus: loadPengurusYayasan(),
       });
       setCloudBackupMeta(meta);
-      setCloudSyncState({ status: 'saved' });
+      setCloudSyncState({ status: 'synced' });
       notify('Data berhasil dibackup ke Firebase Cloud Firestore');
       return { ok: true, meta };
     } catch (err) {
@@ -1284,32 +1367,9 @@ export default function App() {
     }
     try {
       const result = await restoreFromFirebase();
-      const fallback = createInitialDatabase();
-      const normalized: AppDatabase = {
-        dapur: result.data.dapur,
-        sekolahPosyandu: result.data.sekolahPosyandu || fallback.sekolahPosyandu,
-        penerima: result.data.penerima || fallback.penerima,
-        relawan: result.data.relawan || fallback.relawan,
-        anggaran: result.data.anggaran || fallback.anggaran,
-        investor: result.data.investor || fallback.investor,
-        laporanPdf: result.data.laporanPdf || fallback.laporanPdf,
-        porsiHarian: result.data.porsiHarian || fallback.porsiHarian,
-        periodeSewa: result.data.periodeSewa || fallback.periodeSewa,
-        maintenance: result.data.maintenance || fallback.maintenance,
-        keuanganYayasan: result.data.keuanganYayasan || fallback.keuanganYayasan,
-        dompetYayasan: result.data.dompetYayasan || fallback.dompetYayasan,
-        inventoriYayasan: result.data.inventoriYayasan || fallback.inventoriYayasan,
-        inventoriDapur: result.data.inventoriDapur || fallback.inventoriDapur,
-        kategoriInventoriYayasan:
-          result.data.kategoriInventoriYayasan && result.data.kategoriInventoriYayasan.length > 0
-            ? result.data.kategoriInventoriYayasan
-            : fallback.kategoriInventoriYayasan,
-        kategoriInventoriDapur:
-          result.data.kategoriInventoriDapur && result.data.kategoriInventoriDapur.length > 0
-            ? result.data.kategoriInventoriDapur
-            : fallback.kategoriInventoriDapur,
-      };
-      skipNextAutoBackupRef.current = true;
+      const normalized = normalizeDatabase(result.data);
+      isApplyingCloudRef.current = true;
+      skipAutoBackupForDbRef.current = normalized;
       setDb(normalized);
 
       if (Array.isArray(result.pengurus)) {
@@ -1322,7 +1382,7 @@ export default function App() {
       if (nextMeta) {
         setCloudBackupMeta(nextMeta);
       }
-      setCloudSyncState({ status: 'saved' });
+      setCloudSyncState({ status: 'synced' });
 
       notify('Data berhasil dipulihkan dari Firebase Cloud Firestore');
       return { ok: true, meta: nextMeta };
@@ -1476,15 +1536,17 @@ export default function App() {
                     }}
                     title={
                       cloudSyncState.status === 'error'
-                        ? cloudSyncState.error || 'Gagal backup ke Cloud'
+                        ? cloudSyncState.error || 'Gagal sinkronisasi ke Cloud Firestore'
                         : cloudSyncState.status === 'saving'
                           ? 'Menyimpan perubahan ke Cloud Firestore...'
-                          : 'Data tersimpan otomatis di Cloud Firestore'
+                          : cloudSyncState.status === 'connecting'
+                            ? 'Menghubungkan ke Cloud Firestore...'
+                            : 'Data tersinkronisasi real-time dengan Cloud Firestore'
                     }
-                    className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl liquid-glass-bar text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl liquid-glass-bar text-[11px] font-medium transition-colors whitespace-nowrap ${
                       cloudSyncState.status === 'error'
                         ? 'text-rose-600 border-rose-200/80'
-                        : cloudSyncState.status === 'saved'
+                        : cloudSyncState.status === 'synced'
                           ? 'text-[#15803D]'
                           : 'text-slate-600'
                     }`}
@@ -1495,16 +1557,22 @@ export default function App() {
                         <span>Menyimpan ke Cloud...</span>
                       </>
                     )}
-                    {cloudSyncState.status === 'saved' && (
+                    {cloudSyncState.status === 'connecting' && (
+                      <>
+                        <Loader2 className="w-3 h-3 animate-spin text-slate-500" />
+                        <span className="hidden sm:inline">Menghubungkan...</span>
+                      </>
+                    )}
+                    {cloudSyncState.status === 'synced' && (
                       <>
                         <CheckCircle2 className="w-3 h-3 text-[#15803D]" />
-                        <span>Tersimpan otomatis</span>
+                        <span>Tersinkronisasi</span>
                       </>
                     )}
                     {cloudSyncState.status === 'error' && (
                       <>
                         <AlertCircle className="w-3 h-3 text-rose-600" />
-                        <span>Gagal backup Cloud</span>
+                        <span>Gagal sinkronisasi</span>
                       </>
                     )}
                   </button>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye, FileText, Pencil, Plus, Trash2, Upload, UserCheck, Users, X } from 'lucide-react';
 import { useConfirm } from './ConfirmDialog';
 import { WilayahIndonesiaSelects } from './WilayahIndonesiaSelects';
@@ -215,8 +215,10 @@ export function savePengurusYayasan(
 ): boolean {
   try {
     localStorage.setItem(PENGURUS_STORAGE_KEY, JSON.stringify(items));
-    if (!options?.silent && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('sitaka-pengurus-updated'));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent(options?.silent ? 'sitaka-pengurus-synced' : 'sitaka-pengurus-updated')
+      );
     }
     return true;
   } catch {
@@ -240,6 +242,16 @@ export function PengurusYayasanPanel({
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<PengurusYayasan | null>(null);
   const [viewingRecord, setViewingRecord] = useState<PengurusYayasan | null>(null);
+
+  useEffect(() => {
+    const handleSynced = () => {
+      setPengurusList(loadPengurusYayasan());
+    };
+    window.addEventListener('sitaka-pengurus-synced', handleSynced);
+    return () => {
+      window.removeEventListener('sitaka-pengurus-synced', handleSynced);
+    };
+  }, []);
 
   const handleSaveRecord = (record: PengurusYayasan) => {
     if (editingRecord && !canEdit) return;

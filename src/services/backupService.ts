@@ -1,10 +1,33 @@
-import { doc, getDoc, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
+import {
+  doc,
+  getDoc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  Unsubscribe,
+} from 'firebase/firestore';
 import { getMissingFirebaseEnvKeys, isFirebaseConfigured, requireFirestore } from '../firebase';
 import { AppDatabase } from '../types/cahayaGizi';
 
 const BACKUP_COLLECTION = 'backups';
 const BACKUP_DOC_ID = 'latest';
 const META_STORAGE_KEY = 'cahaya_gizi_cloud_backup_meta_v1';
+
+const CLIENT_SESSION_ID =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `tab-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+const ownWriteIds = new Set<string>();
+
+function rememberOwnWriteId(writeId: string): void {
+  ownWriteIds.add(writeId);
+  if (ownWriteIds.size > 30) {
+    const oldest = ownWriteIds.values().next().value;
+    if (oldest) ownWriteIds.delete(oldest);
+  }
+}
 
 export interface CloudBackupMeta {
   updatedAtIso: string;
@@ -21,6 +44,15 @@ export interface RestoreBackupResult {
   pengurus?: unknown[];
   updatedAtIso: string | null;
   updatedBy?: string;
+}
+
+export interface CloudSnapshotEvent {
+  exists: boolean;
+  isFromSelf: boolean;
+  hasPendingWrites: boolean;
+  data?: AppDatabase;
+  pengurus?: unknown[];
+  meta: CloudBackupMeta | null;
 }
 
 function stripUndefined<T>(value: T): T {
@@ -133,6 +165,8 @@ export async function backupToFirebase(
     const firestore = requireFirestore();
     const clientIso = new Date().toISOString();
     const updatedBy = options?.updatedBy || 'Admin';
+    const writeId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    rememberOwnWriteId(writeId);
 
     const payload = stripUndefined({
       data,
@@ -140,6 +174,8 @@ export async function backupToFirebase(
       updatedAt: serverTimestamp(),
       updatedAtIso: clientIso,
       updatedBy,
+      clientId: CLIENT_SESSION_ID,
+      writeId,
       version: 'sitaka-v1',
     });
 
@@ -211,4 +247,75 @@ export async function fetchCloudBackupMeta(): Promise<CloudBackupMeta | null> {
   } catch {
     return getCachedCloudBackupMeta();
   }
+}
+
+export function subscribeToCloudBackup(
+  onUpdate: (event: CloudSnapshotEvent) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  if (!isFirebaseConfigured()) {
+    return () => {};
+  }
+
+  let firestore;
+  try {
+    firestore = requireFirestore();
+  } catch (err) {
+    if (onError) {
+      onError(new Error(formatFirebaseErrorMessage(err)));
+    }
+    return () => {};
+  }
+
+  const docRef = doc(firestore, BACKUP_COLLECTION, BACKUP_DOC_ID);
+  return onSnapshot(
+    docRef,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onUpdate({
+          exists: false,
+          isFromSelf: false,
+          hasPendingWrites: snapshot.metadata.hasPendingWrites,
+          meta: null,
+        });
+        return;
+      }
+
+      const raw = snapshot.data() as Record<string, unknown>;
+      const updatedAtIso = resolveTimestampIso(raw.updatedAt, raw.updatedAtIso);
+      const updatedBy = typeof raw.updatedBy === 'string' ? raw.updatedBy : undefined;
+      const meta: CloudBackupMeta | null = updatedAtIso
+        ? { updatedAtIso, updatedBy }
+        : null;
+
+      if (meta) {
+        saveCachedCloudBackupMeta(meta);
+      }
+
+      const writeId = typeof raw.writeId === 'string' ? raw.writeId : '';
+      const clientId = typeof raw.clientId === 'string' ? raw.clientId : '';
+      const isFromSelf =
+        snapshot.metadata.hasPendingWrites ||
+        clientId === CLIENT_SESSION_ID ||
+        (writeId !== '' && ownWriteIds.has(writeId));
+
+      const rawData = raw?.data as AppDatabase | undefined;
+      const validData =
+        rawData && Array.isArray(rawData.dapur) ? rawData : undefined;
+
+      onUpdate({
+        exists: true,
+        isFromSelf,
+        hasPendingWrites: snapshot.metadata.hasPendingWrites,
+        data: validData,
+        pengurus: Array.isArray(raw.pengurus) ? (raw.pengurus as unknown[]) : undefined,
+        meta,
+      });
+    },
+    (err) => {
+      if (onError) {
+        onError(new Error(formatFirebaseErrorMessage(err)));
+      }
+    }
+  );
 }

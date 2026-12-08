@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lock, Menu, RefreshCw, Search, X } from 'lucide-react';
 import { LoginView } from './components/LoginView';
-import { loadPengurusYayasan } from './components/PengurusYayasanPanel';
+import {
+  loadPengurusYayasan,
+  PengurusYayasan,
+  savePengurusYayasan,
+} from './components/PengurusYayasanPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
 import { useConfirm } from './components/ConfirmDialog';
+import {
+  backupToFirebase,
+  CloudBackupMeta,
+  fetchCloudBackupMeta,
+  getCachedCloudBackupMeta,
+  restoreFromFirebase,
+} from './services/backupService';
 import { AnggaranView } from './components/views/AnggaranView';
 import { InventoriView } from './components/views/InventoriView';
 import { InvestorView } from './components/views/InvestorView';
@@ -191,6 +202,9 @@ export default function App() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminAvatar, setAdminAvatar] = useState<string>('');
+  const [cloudBackupMeta, setCloudBackupMeta] = useState<CloudBackupMeta | null>(
+    getCachedCloudBackupMeta
+  );
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Modal states
@@ -262,6 +276,19 @@ export default function App() {
     const timer = window.setTimeout(() => setToastMsg(null), 2800);
     return () => window.clearTimeout(timer);
   }, [toastMsg]);
+
+  useEffect(() => {
+    if (!settingsOpen || currentUser?.role !== 'admin') return;
+    let active = true;
+    fetchCloudBackupMeta().then((meta) => {
+      if (active && meta) {
+        setCloudBackupMeta(meta);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [settingsOpen, currentUser?.role]);
 
   const canEdit = currentUser?.role === 'admin';
   const canDelete = currentUser?.role === 'admin';
@@ -1125,6 +1152,84 @@ export default function App() {
     notify('Data dikembalikan ke setelan awal');
   };
 
+  const handleCloudBackup = async (): Promise<
+    { ok: true; meta: CloudBackupMeta } | { ok: false; error: string }
+  > => {
+    if (currentUser?.role !== 'admin') {
+      return { ok: false, error: 'Hanya akun Admin yang dapat melakukan backup ke Cloud.' };
+    }
+    try {
+      const meta = await backupToFirebase(db, {
+        updatedBy: currentUser.displayName,
+        pengurus: loadPengurusYayasan(),
+      });
+      setCloudBackupMeta(meta);
+      notify('Data berhasil dibackup ke Firebase Cloud Firestore');
+      return { ok: true, meta };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Gagal menyimpan backup ke Firebase Cloud Firestore.';
+      notify(message);
+      return { ok: false, error: message };
+    }
+  };
+
+  const handleCloudRestore = async (): Promise<
+    { ok: true; meta: CloudBackupMeta | null } | { ok: false; error: string }
+  > => {
+    if (currentUser?.role !== 'admin') {
+      return { ok: false, error: 'Hanya akun Admin yang dapat memulihkan data dari Cloud.' };
+    }
+    try {
+      const result = await restoreFromFirebase();
+      const fallback = createInitialDatabase();
+      const normalized: AppDatabase = {
+        dapur: result.data.dapur,
+        sekolahPosyandu: result.data.sekolahPosyandu || fallback.sekolahPosyandu,
+        penerima: result.data.penerima || fallback.penerima,
+        relawan: result.data.relawan || fallback.relawan,
+        anggaran: result.data.anggaran || fallback.anggaran,
+        investor: result.data.investor || fallback.investor,
+        laporanPdf: result.data.laporanPdf || fallback.laporanPdf,
+        porsiHarian: result.data.porsiHarian || fallback.porsiHarian,
+        periodeSewa: result.data.periodeSewa || fallback.periodeSewa,
+        maintenance: result.data.maintenance || fallback.maintenance,
+        keuanganYayasan: result.data.keuanganYayasan || fallback.keuanganYayasan,
+        dompetYayasan: result.data.dompetYayasan || fallback.dompetYayasan,
+        inventoriYayasan: result.data.inventoriYayasan || fallback.inventoriYayasan,
+        inventoriDapur: result.data.inventoriDapur || fallback.inventoriDapur,
+        kategoriInventoriYayasan:
+          result.data.kategoriInventoriYayasan && result.data.kategoriInventoriYayasan.length > 0
+            ? result.data.kategoriInventoriYayasan
+            : fallback.kategoriInventoriYayasan,
+        kategoriInventoriDapur:
+          result.data.kategoriInventoriDapur && result.data.kategoriInventoriDapur.length > 0
+            ? result.data.kategoriInventoriDapur
+            : fallback.kategoriInventoriDapur,
+      };
+      setDb(normalized);
+
+      if (Array.isArray(result.pengurus)) {
+        savePengurusYayasan(result.pengurus as PengurusYayasan[]);
+      }
+
+      const nextMeta: CloudBackupMeta | null = result.updatedAtIso
+        ? { updatedAtIso: result.updatedAtIso, updatedBy: result.updatedBy }
+        : null;
+      if (nextMeta) {
+        setCloudBackupMeta(nextMeta);
+      }
+
+      notify('Data berhasil dipulihkan dari Firebase Cloud Firestore');
+      return { ok: true, meta: nextMeta };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Gagal memulihkan data dari Firebase Cloud Firestore.';
+      notify(message);
+      return { ok: false, error: message };
+    }
+  };
+
   const handleLogout = () => {
     logoutSession();
     setCurrentUser(null);
@@ -1643,6 +1748,9 @@ export default function App() {
           notify('Akun pengurus dihapus');
         }}
         onLogout={handleLogout}
+        cloudBackupMeta={cloudBackupMeta}
+        onCloudBackup={handleCloudBackup}
+        onCloudRestore={handleCloudRestore}
         canEdit={canEdit}
         canDelete={canDelete}
       />

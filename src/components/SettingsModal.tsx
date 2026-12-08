@@ -1,8 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   Check,
+  CheckCircle2,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
   Download,
   KeyRound,
+  Loader2,
   Lock,
   LogOut,
   Moon,
@@ -15,6 +21,8 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { getMissingFirebaseEnvKeys, isFirebaseConfigured } from '../firebase';
+import { CloudBackupMeta } from '../services/backupService';
 import { ThemeMode } from '../types/cahayaGizi';
 import { AuthSession, UserAccount } from '../utils/auth';
 import { useConfirm } from './ConfirmDialog';
@@ -48,6 +56,13 @@ interface SettingsModalProps {
   onToggleAccountActive: (accountId: string) => void;
   onDeleteAccount: (accountId: string) => void;
   onLogout: () => void;
+  cloudBackupMeta?: CloudBackupMeta | null;
+  onCloudBackup?: () => Promise<
+    { ok: true; meta: CloudBackupMeta } | { ok: false; error: string }
+  >;
+  onCloudRestore?: () => Promise<
+    { ok: true; meta: CloudBackupMeta | null } | { ok: false; error: string }
+  >;
   canEdit?: boolean;
   canDelete?: boolean;
 }
@@ -70,11 +85,19 @@ export function SettingsModal({
   onToggleAccountActive,
   onDeleteAccount,
   onLogout,
+  cloudBackupMeta = null,
+  onCloudBackup,
+  onCloudRestore,
   canEdit = true,
   canDelete = true,
 }: SettingsModalProps) {
   const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState<'admin' | 'access' | 'theme' | 'data'>('admin');
+  const [cloudActionLoading, setCloudActionLoading] = useState<'backup' | 'restore' | null>(null);
+  const [cloudFeedback, setCloudFeedback] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
 
   // Admin info state
   const [adminName, setAdminName] = useState('Admin Wirabangsa');
@@ -108,6 +131,8 @@ export function SettingsModal({
     setCredNewPassword('');
     setCredFeedback(null);
     setCreateFeedback(null);
+    setCloudFeedback(null);
+    setCloudActionLoading(null);
     setSavedMsg('');
   }, [isOpen, currentUser]);
 
@@ -845,6 +870,172 @@ export function SettingsModal({
               <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                 Manajemen Data &amp; Pencadangan
               </h4>
+
+              {/* Cloud Backup & Restore (Firebase Firestore) */}
+              {isAdmin ? (
+                <div className="p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-700/40 bg-emerald-50/45 dark:bg-emerald-950/25 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-[#15803D] text-white flex items-center justify-center shrink-0">
+                        <Cloud className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          Backup &amp; Restore Cloud (Firebase Firestore)
+                        </p>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          Cadangkan dan pulihkan seluruh data aplikasi ke dokumen{' '}
+                          <span className="font-mono font-semibold">backups/latest</span> tanpa
+                          menghapus penyimpanan lokal.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {!isFirebaseConfigured() ? (
+                    <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3 flex items-start gap-2 text-[11px] text-amber-800">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                      <div>
+                        <p className="font-semibold">Konfigurasi Firebase belum diisi</p>
+                        <p className="mt-0.5 leading-relaxed">
+                          Tambahkan variabel{' '}
+                          <span className="font-mono">
+                            {getMissingFirebaseEnvKeys().join(', ')}
+                          </span>{' '}
+                          di file <span className="font-mono">.env</span> atau Environment Variables
+                          Vercel untuk mengaktifkan backup cloud.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/60 dark:bg-slate-900/40 border border-white/70 dark:border-white/10">
+                      <span>
+                        Backup terakhir:{' '}
+                        <strong className="text-slate-900 tabular-nums">
+                          {cloudBackupMeta?.updatedAtIso
+                            ? new Date(cloudBackupMeta.updatedAtIso).toLocaleString('id-ID', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : 'Belum pernah dibackup'}
+                        </strong>
+                        {cloudBackupMeta?.updatedBy ? ` · oleh ${cloudBackupMeta.updatedBy}` : ''}
+                      </span>
+                      <span className="font-semibold text-[#15803D]">Firestore Siap</span>
+                    </div>
+                  )}
+
+                  {cloudFeedback && (
+                    <div
+                      className={`rounded-xl p-2.5 text-xs font-medium flex items-start gap-2 border ${
+                        cloudFeedback.type === 'ok'
+                          ? 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
+                          : 'bg-rose-50/80 border-rose-200 text-rose-700'
+                      }`}
+                    >
+                      {cloudFeedback.type === 'ok' ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                      )}
+                      <span>{cloudFeedback.text}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={cloudActionLoading !== null || !onCloudBackup}
+                      onClick={async () => {
+                        if (!onCloudBackup) return;
+                        setCloudFeedback(null);
+                        setCloudActionLoading('backup');
+                        try {
+                          const res = await onCloudBackup();
+                          if (res.ok) {
+                            setCloudFeedback({
+                              type: 'ok',
+                              text: 'Seluruh data berhasil dibackup ke Firebase Cloud Firestore.',
+                            });
+                          } else {
+                            setCloudFeedback({ type: 'err', text: res.error });
+                          }
+                        } finally {
+                          setCloudActionLoading(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold disabled:opacity-60 transition-colors whitespace-nowrap"
+                    >
+                      {cloudActionLoading === 'backup' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <CloudUpload className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {cloudActionLoading === 'backup'
+                          ? 'Menyimpan ke Cloud...'
+                          : 'Backup ke Cloud'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={cloudActionLoading !== null || !onCloudRestore}
+                      onClick={async () => {
+                        if (!onCloudRestore) return;
+                        const ok = await confirm({
+                          title: 'Restore Data dari Cloud',
+                          message:
+                            'Pulihkan data dari Firebase Cloud Firestore (backups/latest)? Data lokal saat ini akan ditimpa dengan data terbaru dari cloud.',
+                          confirmLabel: 'Restore Data',
+                          cancelLabel: 'Batal',
+                        });
+                        if (!ok) return;
+
+                        setCloudFeedback(null);
+                        setCloudActionLoading('restore');
+                        try {
+                          const res = await onCloudRestore();
+                          if (res.ok) {
+                            setCloudFeedback({
+                              type: 'ok',
+                              text: 'Data berhasil dipulihkan dari Firebase Cloud Firestore.',
+                            });
+                          } else {
+                            setCloudFeedback({ type: 'err', text: res.error });
+                          }
+                        } finally {
+                          setCloudActionLoading(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl liquid-glass-bar text-slate-800 hover:border-[#15803D] hover:text-[#15803D] text-xs font-semibold disabled:opacity-60 transition-colors whitespace-nowrap"
+                    >
+                      {cloudActionLoading === 'restore' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <CloudDownload className="w-3.5 h-3.5 text-[#15803D]" />
+                      )}
+                      <span>
+                        {cloudActionLoading === 'restore'
+                          ? 'Memulihkan Data...'
+                          : 'Restore dari Cloud'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 text-xs text-slate-600 flex items-center gap-2.5">
+                  <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span>
+                    Fitur Backup &amp; Restore Cloud Firestore hanya tersedia untuk akun Admin /
+                    Pengelola Yayasan.
+                  </span>
+                </div>
+              )}
+
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold text-slate-900">Ekspor Seluruh Data JSON</p>

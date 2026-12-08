@@ -33,6 +33,8 @@ interface LegalitasYayasanPanelProps {
   items: LegalitasItem[];
   onSaveItems: (nextItems: LegalitasItem[]) => void;
   onRefreshItems: () => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 const LEGALITAS_STORAGE_KEY = 'sitaka_legalitas_yayasan_v1';
@@ -136,6 +138,8 @@ export function LegalitasYayasanPanel({
   items,
   onSaveItems,
   onRefreshItems,
+  canEdit = true,
+  canDelete = true,
 }: LegalitasYayasanPanelProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
@@ -341,6 +345,8 @@ interface LegalitasModalProps {
   namaYayasan: string;
   onClose: () => void;
   onSave: (items: LegalitasItem[]) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 function LegalitasModal({
@@ -350,6 +356,8 @@ function LegalitasModal({
   namaYayasan,
   onClose,
   onSave,
+  canEdit = true,
+  canDelete = true,
 }: LegalitasModalProps) {
   const [draft, setDraft] = useState<LegalitasItem[]>(items);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -467,8 +475,9 @@ function LegalitasModal({
 
                   <button
                     type="button"
-                    onClick={() => updateItem(item.id, { terpenuhi: !item.terpenuhi })}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    disabled={!canEdit}
+                    onClick={() => canEdit && updateItem(item.id, { terpenuhi: !item.terpenuhi })}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-75 ${
                       item.terpenuhi
                         ? 'bg-[#ECFDF5] text-[#15803D] border border-emerald-200'
                         : 'bg-rose-50 text-[#E11D48] border border-rose-200'
@@ -490,10 +499,11 @@ function LegalitasModal({
                     </label>
                     <input
                       type="text"
+                      disabled={!canEdit}
                       value={item.nomorDokumen}
                       onChange={(e) => updateItem(item.id, { nomorDokumen: e.target.value })}
                       placeholder="Masukkan nomor dokumen..."
-                      className={`${inputCls} tabular-nums`}
+                      className={`${inputCls} tabular-nums disabled:opacity-70`}
                     />
                   </div>
                   <div>
@@ -502,10 +512,11 @@ function LegalitasModal({
                     </label>
                     <input
                       type="text"
+                      disabled={!canEdit}
                       value={item.penerbit}
                       onChange={(e) => updateItem(item.id, { penerbit: e.target.value })}
                       placeholder="Instansi penerbit..."
-                      className={inputCls}
+                      className={`${inputCls} disabled:opacity-70`}
                     />
                   </div>
                   <div>
@@ -514,9 +525,10 @@ function LegalitasModal({
                     </label>
                     <input
                       type="date"
+                      disabled={!canEdit}
                       value={item.tanggalTerbit}
                       onChange={(e) => updateItem(item.id, { tanggalTerbit: e.target.value })}
-                      className={`${inputCls} tabular-nums`}
+                      className={`${inputCls} tabular-nums disabled:opacity-70`}
                     />
                   </div>
                 </div>
@@ -555,36 +567,40 @@ function LegalitasModal({
                           <Download className="w-3 h-3" />
                           <span>Unduh</span>
                         </a>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateItem(item.id, {
-                              fileName: undefined,
-                              fileDataUrl: undefined,
-                              fileSizeLabel: undefined,
-                            })
-                          }
-                          aria-label={`Hapus berkas ${item.shortLabel}`}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateItem(item.id, {
+                                fileName: undefined,
+                                fileDataUrl: undefined,
+                                fileSizeLabel: undefined,
+                              })
+                            }
+                            aria-label={`Hapus berkas ${item.shortLabel}`}
+                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </>
                     )}
 
-                    <label className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#ECFDF5] hover:bg-emerald-100 text-[#15803D] text-[11px] font-semibold cursor-pointer transition-colors">
-                      <Upload className="w-3 h-3" />
-                      <span>{item.fileName ? 'Ganti File' : 'Upload File'}</span>
-                      <input
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png,.webp"
-                        onChange={(e) => {
-                          handleFileUpload(item.id, e.target.files?.[0]);
-                          e.target.value = '';
-                        }}
-                        className="hidden"
-                      />
-                    </label>
+                    {canEdit && (
+                      <label className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#ECFDF5] hover:bg-emerald-100 text-[#15803D] text-[11px] font-semibold cursor-pointer transition-colors">
+                        <Upload className="w-3 h-3" />
+                        <span>{item.fileName ? 'Ganti File' : 'Upload File'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png,.webp"
+                          onChange={(e) => {
+                            handleFileUpload(item.id, e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
                   </div>
                 </div>
               </div>
@@ -592,27 +608,35 @@ function LegalitasModal({
           })}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setDraft(DEFAULT_LEGALITAS_ITEMS)}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-            >
-              Kembalikan Default
-            </button>
+            {canEdit ? (
+              <button
+                type="button"
+                onClick={() => setDraft(DEFAULT_LEGALITAS_ITEMS)}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+              >
+                Kembalikan Default
+              </button>
+            ) : (
+              <span className="text-[11px] text-amber-700 font-semibold">
+                Mode Lihat Saja · Hubungi Admin untuk mengubah legalitas
+              </span>
+            )}
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
                 className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
               >
-                Batal
+                {canEdit ? 'Batal' : 'Tutup'}
               </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold"
-              >
-                Simpan Legalitas
-              </button>
+              {canEdit && (
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold"
+                >
+                  Simpan Legalitas
+                </button>
+              )}
             </div>
           </div>
         </form>

@@ -43,6 +43,8 @@ interface SekolahPosyanduViewProps {
     record: Omit<SekolahPosyandu, 'ID'> & { ID?: string; _Old_Nama_Lembaga?: string }
   ) => void;
   onDeleteSekolah: (id: string) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export function SekolahPosyanduView({
@@ -56,6 +58,8 @@ export function SekolahPosyanduView({
   onCloseModal,
   onSaveSekolah,
   onDeleteSekolah,
+  canEdit = true,
+  canDelete = true,
 }: SekolahPosyanduViewProps) {
   const confirm = useConfirm();
   const [search, setSearch] = useState('');
@@ -158,13 +162,16 @@ export function SekolahPosyanduView({
                 <th className="py-3 px-4">Dapur SPPG</th>
                 <th className="py-3 px-4">Penanggung Jawab</th>
                 <th className="py-3 px-4 text-right">Penerima</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                {(canEdit || canDelete) && <th className="py-3 px-4 text-right">Aksi</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-xs text-slate-400">
+                  <td
+                    colSpan={canEdit || canDelete ? 7 : 6}
+                    className="py-8 text-center text-xs text-slate-400"
+                  >
                     Belum ada data sekolah atau posyandu.
                   </td>
                 </tr>
@@ -183,37 +190,43 @@ export function SekolahPosyanduView({
                     <td className="py-3 px-4 text-right font-mono text-xs font-semibold text-slate-800 tabular-nums">
                       {countByLembaga[s.Nama_Lembaga] || 0}
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onOpenEdit(s)}
-                          title={`Edit ${s.Nama_Lembaga}`}
-                          aria-label={`Edit ${s.Nama_Lembaga}`}
-                          className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 transition-colors"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok = await confirm({
-                              title: 'Hapus Sekolah / Posyandu',
-                              message: `Hapus ${s.Nama_Lembaga}?`,
-                              confirmLabel: 'Hapus',
-                            });
-                            if (ok) {
-                              onDeleteSekolah(s.ID);
-                            }
-                          }}
-                          title={`Hapus ${s.Nama_Lembaga}`}
-                          aria-label={`Hapus ${s.Nama_Lembaga}`}
-                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
+                    {(canEdit || canDelete) && (
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenEdit(s)}
+                              title={`Edit ${s.Nama_Lembaga}`}
+                              aria-label={`Edit ${s.Nama_Lembaga}`}
+                              className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Hapus Sekolah / Posyandu',
+                                  message: `Hapus ${s.Nama_Lembaga}?`,
+                                  confirmLabel: 'Hapus',
+                                });
+                                if (ok) {
+                                  onDeleteSekolah(s.ID);
+                                }
+                              }}
+                              title={`Hapus ${s.Nama_Lembaga}`}
+                              aria-label={`Hapus ${s.Nama_Lembaga}`}
+                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

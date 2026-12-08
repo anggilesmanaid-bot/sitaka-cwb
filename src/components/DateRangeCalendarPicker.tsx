@@ -50,7 +50,7 @@ export function DateRangeCalendarPicker({
   onReset,
   isCustom = false,
   ariaLabel = 'Pilih rentang tanggal',
-  buttonClassName = 'w-full inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 hover:border-[#15803D] transition-colors',
+  buttonClassName = 'w-full inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl liquid-glass-bar text-xs font-semibold text-slate-800 hover:border-[#15803D] transition-colors',
 }: DateRangeCalendarPickerProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -230,7 +230,7 @@ export function DateRangeCalendarPicker({
           <div
             ref={popoverRef}
             style={{ top: `${pos.top}px`, left: `${pos.left}px` }}
-            className="fixed z-50 w-[308px] rounded-2xl bg-white border border-slate-200 shadow-2xl p-3.5 space-y-3"
+            className="fixed z-50 w-[308px] rounded-2xl liquid-glass-popover p-3.5 space-y-3"
           >
             {/* Active Start -> End Readout */}
             <div className="grid grid-cols-2 gap-2 bg-slate-50 border border-slate-200/70 rounded-xl p-2 text-[11px]">

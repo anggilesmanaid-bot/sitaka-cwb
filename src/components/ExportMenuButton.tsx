@@ -18,7 +18,7 @@ export function ExportMenuButton({
   subtitle = '',
   sheetName = 'Data',
   getRows,
-  buttonClassName = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-white transition-colors',
+  buttonClassName = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl liquid-glass-bar text-xs font-semibold text-slate-700 hover:text-[#15803D] transition-colors',
 }: ExportMenuButtonProps) {
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({
@@ -112,7 +112,7 @@ export function ExportMenuButton({
             ref={menuRef}
             role="menu"
             style={{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }}
-            className="fixed w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5 z-50"
+            className="fixed w-44 rounded-xl liquid-glass-popover py-1.5 z-50"
           >
             <button
               type="button"

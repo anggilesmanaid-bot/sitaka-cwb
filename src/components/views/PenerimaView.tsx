@@ -1,5 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
+import {
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import {
   AktifStatus,
   DapurComputed,
@@ -19,7 +30,10 @@ interface PenerimaViewProps {
   onOpenEdit: (item: PenerimaManfaat) => void;
   onCloseModal: () => void;
   onSavePenerima: (record: Omit<PenerimaManfaat, 'ID'> & { ID?: string }) => void;
+  onImportPenerima: (records: Array<Omit<PenerimaManfaat, 'ID'>>) => void;
   onDeletePenerima: (id: string) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export function PenerimaView({
@@ -32,12 +46,16 @@ export function PenerimaView({
   onOpenEdit,
   onCloseModal,
   onSavePenerima,
+  onImportPenerima,
   onDeletePenerima,
+  canEdit = true,
+  canDelete = true,
 }: PenerimaViewProps) {
   const confirm = useConfirm();
   const [search, setSearch] = useState('');
   const [filterDapur, setFilterDapur] = useState('ALL');
   const [filterGizi, setFilterGizi] = useState('ALL');
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -119,6 +137,15 @@ export function PenerimaView({
 
           <button
             type="button"
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 hover:bg-white text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#15803D]" />
+            <span>Impor Excel / CSV</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenCreate}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors whitespace-nowrap shadow-xs"
           >
@@ -141,13 +168,16 @@ export function PenerimaView({
                 <th className="py-3 px-4">Wilayah</th>
                 <th className="py-3 px-4">Status Gizi</th>
                 <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                {(canEdit || canDelete) && <th className="py-3 px-4 text-right">Aksi</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-xs text-slate-400">
+                  <td
+                    colSpan={canEdit || canDelete ? 9 : 8}
+                    className="py-8 text-center text-xs text-slate-400"
+                  >
                     Belum ada penerima manfaat yang cocok.
                   </td>
                 </tr>
@@ -188,37 +218,43 @@ export function PenerimaView({
                         {p.Status}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onOpenEdit(p)}
-                          title={`Edit ${p.Nama_Penerima}`}
-                          aria-label={`Edit ${p.Nama_Penerima}`}
-                          className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok = await confirm({
-                              title: 'Hapus Penerima Manfaat',
-                              message: `Hapus ${p.Nama_Penerima}?`,
-                              confirmLabel: 'Hapus',
-                            });
-                            if (ok) {
-                              onDeletePenerima(p.ID);
-                            }
-                          }}
-                          title={`Hapus ${p.Nama_Penerima}`}
-                          aria-label={`Hapus ${p.Nama_Penerima}`}
-                          className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
+                    {(canEdit || canDelete) && (
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenEdit(p)}
+                              title={`Edit ${p.Nama_Penerima}`}
+                              aria-label={`Edit ${p.Nama_Penerima}`}
+                              className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Hapus Penerima Manfaat',
+                                  message: `Hapus ${p.Nama_Penerima}?`,
+                                  confirmLabel: 'Hapus',
+                                });
+                                if (ok) {
+                                  onDeletePenerima(p.ID);
+                                }
+                              }}
+                              title={`Hapus ${p.Nama_Penerima}`}
+                              aria-label={`Hapus ${p.Nama_Penerima}`}
+                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -235,6 +271,345 @@ export function PenerimaView({
         onClose={onCloseModal}
         onSave={onSavePenerima}
       />
+
+      <ImportPenerimaModal
+        isOpen={importModalOpen}
+        dapurList={dapurList}
+        onClose={() => setImportModalOpen(false)}
+        onImport={(rows) => {
+          onImportPenerima(rows);
+          setImportModalOpen(false);
+        }}
+      />
+    </div>
+  );
+}
+
+interface ImportPenerimaModalProps {
+  isOpen: boolean;
+  dapurList: DapurComputed[];
+  onClose: () => void;
+  onImport: (records: Array<Omit<PenerimaManfaat, 'ID'>>) => void;
+}
+
+function normalizeHeaderKey(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function pickColumnValue(row: Record<string, unknown>, candidates: string[]): string {
+  const entries = Object.entries(row);
+  for (const cand of candidates) {
+    const target = normalizeHeaderKey(cand);
+    for (const [k, v] of entries) {
+      if (normalizeHeaderKey(k) === target && v !== undefined && v !== null) {
+        const text = String(v).trim();
+        if (text) return text;
+      }
+    }
+  }
+  return '';
+}
+
+function ImportPenerimaModal({
+  isOpen,
+  dapurList,
+  onClose,
+  onImport,
+}: ImportPenerimaModalProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState('');
+  const [parsedRows, setParsedRows] = useState<Array<Omit<PenerimaManfaat, 'ID'>>>([]);
+  const [errorMsg, setErrorMsg] = useState('');
+  const defaultDapur = dapurList[0]?.Nama_Dapur || 'SPPG Garut Kota 01';
+
+  useEffect(() => {
+    if (!isOpen) {
+      setFileName('');
+      setParsedRows([]);
+      setErrorMsg('');
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleDownloadTemplate = (format: 'xlsx' | 'csv') => {
+    const sampleRows = [
+      {
+        NIK_NIS: '320501201600001',
+        Nama_Penerima: 'Nabila Putri Zahra',
+        Kategori: 'Peserta Didik (SD)',
+        Sekolah_Posyandu: 'SDN Regol 02',
+        Dapur_SPPG: defaultDapur,
+        Wilayah: 'Regol, Garut Kota',
+        Status_Gizi: 'Normal',
+        Status: 'Aktif',
+      },
+      {
+        NIK_NIS: '320501202100008',
+        Nama_Penerima: 'Rayyan Alfarezi',
+        Kategori: 'Balita',
+        Sekolah_Posyandu: 'Posyandu Mawar 01',
+        Dapur_SPPG: defaultDapur,
+        Wilayah: 'Sukamentri, Garut Kota',
+        Status_Gizi: 'Perlu Pantauan',
+        Status: 'Aktif',
+      },
+    ];
+    const ws = XLSX.utils.json_to_sheet(sampleRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Template Penerima');
+    if (format === 'csv') {
+      XLSX.writeFile(wb, 'template_penerima_manfaat.csv', { bookType: 'csv' });
+    } else {
+      XLSX.writeFile(wb, 'template_penerima_manfaat.xlsx');
+    }
+  };
+
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg('');
+    setFileName(file.name);
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      const firstSheet = workbook.SheetNames[0];
+      if (!firstSheet) {
+        setErrorMsg('File tidak memiliki sheet data.');
+        setParsedRows([]);
+        return;
+      }
+      const worksheet = workbook.Sheets[firstSheet];
+      const rawObjects = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, {
+        defval: '',
+      });
+
+      const mapped: Array<Omit<PenerimaManfaat, 'ID'>> = [];
+      for (const row of rawObjects) {
+        const nama = pickColumnValue(row, [
+          'Nama_Penerima',
+          'Nama Penerima',
+          'Nama',
+          'Nama Lengkap',
+        ]);
+        const nik = pickColumnValue(row, ['NIK_NIS', 'NIK/NIS', 'NIK', 'NIS', 'NISN']);
+        const sekolah = pickColumnValue(row, [
+          'Sekolah_Posyandu',
+          'Sekolah / Posyandu',
+          'Sekolah',
+          'Posyandu',
+          'Lembaga',
+        ]);
+        if (!nama && !nik) continue;
+
+        const kategori =
+          pickColumnValue(row, ['Kategori', 'Kelompok']) || 'Peserta Didik (SD)';
+        const dapur =
+          pickColumnValue(row, ['Dapur_SPPG', 'Dapur SPPG', 'Dapur']) || defaultDapur;
+        const wilayah = pickColumnValue(row, ['Wilayah', 'Alamat', 'Kecamatan']) || '-';
+        const rawGizi = pickColumnValue(row, ['Status_Gizi', 'Status Gizi', 'Gizi']) || 'Normal';
+        const statusGizi =
+          rawGizi.toLowerCase().includes('pantau')
+            ? 'Perlu Pantauan'
+            : rawGizi.toLowerCase().includes('kurang')
+              ? 'Gizi Kurang'
+              : 'Normal';
+        const rawStatus = pickColumnValue(row, ['Status', 'Status_Aktif']) || 'Aktif';
+        const status: AktifStatus = rawStatus.toLowerCase().includes('non') ? 'Non-Aktif' : 'Aktif';
+
+        mapped.push({
+          Nama_Penerima: nama || `Penerima ${nik}`,
+          NIK_NIS: nik || '-',
+          Kategori: kategori,
+          Sekolah_Posyandu: sekolah || 'Lembaga Umum',
+          Dapur_SPPG: dapur,
+          Wilayah: wilayah,
+          Status_Gizi: statusGizi,
+          Status: status,
+        });
+      }
+
+      if (mapped.length === 0) {
+        setErrorMsg(
+          'Tidak ditemukan baris penerima yang valid. Pastikan ada kolom Nama dan NIK/NIS.'
+        );
+        setParsedRows([]);
+        return;
+      }
+
+      setParsedRows(mapped);
+    } catch {
+      setErrorMsg('Gagal membaca file Excel/CSV. Pastikan format file valid (.xlsx, .xls, .csv).');
+      setParsedRows([]);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4"
+      role="dialog"
+      aria-modal="true"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="bg-white/95 backdrop-blur-xl rounded-2xl max-w-3xl w-full p-6 border border-white shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-100 text-[#15803D] flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-display text-base font-bold text-slate-900">
+                Impor Data Penerima Manfaat (Excel / CSV)
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Unggah file .xlsx, .xls, atau .csv untuk menambahkan banyak penerima sekaligus dan menyinkronkan sekolah/posyandu.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Template & Upload Controls */}
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-700">
+              1. Gunakan template standar agar kolom otomatis terbaca:
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleDownloadTemplate('xlsx')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-emerald-50 text-xs font-semibold text-slate-700"
+              >
+                <Download className="w-3.5 h-3.5 text-[#15803D]" />
+                <span>Template Excel (.xlsx)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadTemplate('csv')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-emerald-50 text-xs font-semibold text-slate-700"
+              >
+                <Download className="w-3.5 h-3.5 text-[#15803D]" />
+                <span>Template CSV (.csv)</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-slate-700">
+                2. Pilih file Excel (.xlsx / .xls) atau CSV (.csv):
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Kolom didukung: NIK_NIS, Nama_Penerima, Kategori, Sekolah_Posyandu, Dapur_SPPG, Wilayah, Status_Gizi, Status
+              </p>
+            </div>
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleFileSelected}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{fileName ? 'Ganti File' : 'Pilih File Excel / CSV'}</span>
+              </button>
+            </div>
+          </div>
+          {fileName && (
+            <p className="text-xs font-medium text-[#15803D]">
+              File dipilih: <span className="font-semibold">{fileName}</span>
+            </p>
+          )}
+        </div>
+
+        {errorMsg && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+            {errorMsg}
+          </div>
+        )}
+
+        {parsedRows.length > 0 && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{parsedRows.length} baris siap diimpor</span>
+              </span>
+              <span className="text-[11px] text-slate-500">
+                Pratinjau maksimal 8 baris pertama
+              </span>
+            </div>
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+                    <th className="py-2 px-3">NIK / NIS</th>
+                    <th className="py-2 px-3">Nama</th>
+                    <th className="py-2 px-3">Kategori</th>
+                    <th className="py-2 px-3">Sekolah / Posyandu</th>
+                    <th className="py-2 px-3">Dapur</th>
+                    <th className="py-2 px-3">Gizi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {parsedRows.slice(0, 8).map((row, idx) => (
+                    <tr key={`${row.NIK_NIS}-${idx}`}>
+                      <td className="py-2 px-3 font-mono tabular-nums text-slate-700">
+                        {row.NIK_NIS}
+                      </td>
+                      <td className="py-2 px-3 font-semibold text-slate-900">
+                        {row.Nama_Penerima}
+                      </td>
+                      <td className="py-2 px-3 text-slate-600">{row.Kategori}</td>
+                      <td className="py-2 px-3 text-[#15803D] font-medium">
+                        {row.Sekolah_Posyandu}
+                      </td>
+                      <td className="py-2 px-3 text-slate-600">{row.Dapur_SPPG}</td>
+                      <td className="py-2 px-3 text-slate-700">{row.Status_Gizi}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            disabled={parsedRows.length === 0}
+            onClick={() => onImport(parsedRows)}
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 text-white text-xs font-semibold transition-colors"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Impor {parsedRows.length > 0 ? `${parsedRows.length} Data` : 'Data'}</span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

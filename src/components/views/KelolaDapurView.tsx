@@ -49,6 +49,8 @@ interface KelolaDapurViewProps {
   onDeletePorsiHarian: (id: string) => void;
   onSaveMaintenance: (record: Omit<MaintenanceDapur, 'ID'> & { ID?: string }) => void;
   onDeleteMaintenance: (id: string) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export function KelolaDapurView({
@@ -69,9 +71,14 @@ export function KelolaDapurView({
   onDeletePorsiHarian,
   onSaveMaintenance,
   onDeleteMaintenance,
+  canEdit = true,
+  canDelete = true,
 }: KelolaDapurViewProps) {
   const confirm = useConfirm();
   const [selectedId, setSelectedId] = useState<string>(dapurList[0]?.ID || '');
+  const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string; name?: string } | null>(
+    null
+  );
 
   useEffect(() => {
     if (!dapurList.some((d) => d.ID === selectedId)) {
@@ -190,16 +197,18 @@ export function KelolaDapurView({
 
                 <div className="flex flex-col items-start md:items-end gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onOpenEdit(selected)}
-                      title={`Edit Profil & Legalitas ${selected.Nama_Dapur}`}
-                      aria-label={`Edit Profil & Legalitas ${selected.Nama_Dapur}`}
-                      className="p-2 rounded-xl bg-amber-100/90 hover:bg-amber-200 text-amber-950 transition-colors"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    {dapurList.length > 1 && (
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenEdit(selected)}
+                        title={`Edit Profil & Legalitas ${selected.Nama_Dapur}`}
+                        aria-label={`Edit Profil & Legalitas ${selected.Nama_Dapur}`}
+                        className="p-2 rounded-xl hover:bg-amber-50 text-amber-700 transition-colors"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    )}
+                    {canDelete && dapurList.length > 1 && (
                       <button
                         type="button"
                         onClick={async () => {
@@ -352,7 +361,13 @@ export function KelolaDapurView({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => window.open(doc.url, '_blank')}
+                              onClick={() =>
+                                setPreviewDoc({
+                                  label: doc.label,
+                                  url: doc.url!,
+                                  name: doc.name,
+                                })
+                              }
                               className="text-[#15803D] font-semibold hover:underline truncate max-w-[140px]"
                               title={doc.name || 'Lihat dokumen PDF'}
                             >
@@ -424,6 +439,8 @@ export function KelolaDapurView({
           porsiHarianList={porsiHarianList}
           onSave={onSavePorsiHarian}
           onDelete={onDeletePorsiHarian}
+          canEdit={canEdit}
+          canDelete={canDelete}
         />
       )}
 
@@ -434,6 +451,8 @@ export function KelolaDapurView({
           maintenanceList={maintenanceList}
           onSave={onSaveMaintenance}
           onDelete={onDeleteMaintenance}
+          canEdit={canEdit}
+          canDelete={canDelete}
         />
       )}
 
@@ -444,6 +463,50 @@ export function KelolaDapurView({
         onClose={onCloseModal}
         onSave={onSaveDapur}
       />
+
+      {/* In-App Document Preview Modal */}
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setPreviewDoc(null);
+          }}
+        >
+          <div className="bg-white rounded-2xl max-w-3xl w-full p-5 border border-slate-200 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div>
+                <h4 className="font-display font-bold text-sm text-slate-900">
+                  {previewDoc.label}
+                </h4>
+                <p className="text-[11px] text-slate-500">{previewDoc.name || 'Dokumen Legalitas'}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                aria-label="Tutup pratinjau"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {previewDoc.url.startsWith('data:image/') ? (
+              <img
+                src={previewDoc.url}
+                alt={previewDoc.label}
+                className="w-full max-h-[75vh] object-contain rounded-xl bg-slate-50"
+              />
+            ) : (
+              <iframe
+                src={previewDoc.url}
+                title={previewDoc.label}
+                className="w-full h-[72vh] rounded-xl border border-slate-200"
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -472,6 +535,8 @@ interface PenerimaHarianSectionProps {
   porsiHarianList: PorsiHarian[];
   onSave: (record: Omit<PorsiHarian, 'ID'> & { ID?: string }) => void;
   onDelete: (id: string) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 function PenerimaHarianSection({
@@ -479,6 +544,8 @@ function PenerimaHarianSection({
   porsiHarianList,
   onSave,
   onDelete,
+  canEdit = true,
+  canDelete = true,
 }: PenerimaHarianSectionProps) {
   const confirm = useConfirm();
   const dapurRecords = useMemo(
@@ -681,37 +748,43 @@ function PenerimaHarianSection({
                           <p className="text-[11px] text-slate-400 line-clamp-1">{item.Catatan}</p>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleEdit(item)}
-                            title={`Edit data tanggal ${item.Tanggal}`}
-                            aria-label={`Edit data tanggal ${item.Tanggal}`}
-                            className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const ok = await confirm({
-                                title: 'Hapus Penerima Manfaat Harian',
-                                message: `Hapus data harian tanggal ${item.Tanggal}?`,
-                                confirmLabel: 'Hapus',
-                              });
-                              if (ok) {
-                                onDelete(item.ID);
-                              }
-                            }}
-                            title={`Hapus data tanggal ${item.Tanggal}`}
-                            aria-label={`Hapus data tanggal ${item.Tanggal}`}
-                            className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
+                      {(canEdit || canDelete) && (
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => handleEdit(item)}
+                                title={`Edit data tanggal ${item.Tanggal}`}
+                                aria-label={`Edit data tanggal ${item.Tanggal}`}
+                                className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const ok = await confirm({
+                                    title: 'Hapus Penerima Manfaat Harian',
+                                    message: `Hapus data harian tanggal ${item.Tanggal}?`,
+                                    confirmLabel: 'Hapus',
+                                  });
+                                  if (ok) {
+                                    onDelete(item.ID);
+                                  }
+                                }}
+                                title={`Hapus data tanggal ${item.Tanggal}`}
+                                aria-label={`Hapus data tanggal ${item.Tanggal}`}
+                                className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -924,6 +997,8 @@ interface MaintenanceDapurSectionProps {
   maintenanceList: MaintenanceDapur[];
   onSave: (record: Omit<MaintenanceDapur, 'ID'> & { ID?: string }) => void;
   onDelete: (id: string) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 function MaintenanceDapurSection({
@@ -931,6 +1006,8 @@ function MaintenanceDapurSection({
   maintenanceList,
   onSave,
   onDelete,
+  canEdit = true,
+  canDelete = true,
 }: MaintenanceDapurSectionProps) {
   const confirm = useConfirm();
   const dapurRecords = useMemo(
@@ -1132,37 +1209,43 @@ function MaintenanceDapurSection({
                         {item.Status}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(item)}
-                          title={`Edit ${item.Uraian}`}
-                          aria-label={`Edit ${item.Uraian}`}
-                          className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok = await confirm({
-                              title: 'Hapus Data Maintenance',
-                              message: `Hapus catatan maintenance "${item.Uraian}"?`,
-                              confirmLabel: 'Hapus',
-                            });
-                            if (ok) {
-                              onDelete(item.ID);
-                            }
-                          }}
-                          title={`Hapus ${item.Uraian}`}
-                          aria-label={`Hapus ${item.Uraian}`}
-                          className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
+                    {(canEdit || canDelete) && (
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => handleEdit(item)}
+                              title={`Edit ${item.Uraian}`}
+                              aria-label={`Edit ${item.Uraian}`}
+                              className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Hapus Data Maintenance',
+                                  message: `Hapus catatan maintenance "${item.Uraian}"?`,
+                                  confirmLabel: 'Hapus',
+                                });
+                                if (ok) {
+                                  onDelete(item.ID);
+                                }
+                              }}
+                              title={`Hapus ${item.Uraian}`}
+                              aria-label={`Hapus ${item.Uraian}`}
+                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

@@ -6,10 +6,15 @@ export type RouteId =
   | 'penerima'
   | 'sekolahPosyandu'
   | 'anggaranSppg'
+  | 'inventori'
   | 'investor'
   | 'laporanPdf';
 
 export type KeuanganSubTab = 'yayasan' | 'dapur';
+export type KeuanganYayasanSubView = 'beranda' | 'bukuKas' | 'dompet';
+export type InventoriSubTab = 'yayasan' | 'dapur';
+export type ThemeMode = 'mint' | 'light' | 'dark';
+
 export type DapurStatus = 'Beroperasi' | 'Verifikasi BGN' | 'Non-Aktif';
 export type AktifStatus = 'Aktif' | 'Non-Aktif';
 export type JenisLembaga = 'Sekolah' | 'Posyandu';
@@ -23,7 +28,44 @@ export type KategoriKeuanganYayasan =
   | 'Legalitas & Perizinan'
   | 'Donasi & Hibah'
   | 'Program Sosial & Gizi'
+  | 'Pembelian Aset & Inventori'
+  | 'Pelunasan Hutang / Piutang'
   | 'Lainnya';
+
+export type TipeDompetYayasan = 'Tunai' | 'Rekening' | 'Tabungan' | 'Hutang' | 'Piutang';
+
+export type KategoriInventoriYayasan =
+  | 'Tanah & Bangunan'
+  | 'Kendaraan'
+  | 'Elektronik & IT'
+  | 'Peralatan Kantor'
+  | 'Perlengkapan Medis & Gizi'
+  | 'Lainnya'
+  | (string & {});
+
+export type KategoriInventoriDapur =
+  | 'Peralatan Masak'
+  | 'Pendingin & Penyimpanan'
+  | 'Alat Distribusi & Ompreng'
+  | 'Sanitasi & K3'
+  | 'Bahan Habis Pakai'
+  | 'Lainnya'
+  | (string & {});
+
+export type UnitKondisi = 'Baik' | 'Perlu Perbaikan' | 'Rusak';
+
+export interface InventoriUnitDetail {
+  id: string;
+  kodeUnit: string;
+  kondisi: UnitKondisi;
+  catatan?: string;
+}
+
+export interface InventoriKondisiRekap {
+  baik: number;
+  perluPerbaikan: number;
+  rusak: number;
+}
 
 export interface DapurSppg {
   ID: string;
@@ -219,7 +261,54 @@ export interface TransaksiKeuanganYayasan {
   Nominal: number;
   Sumber_Tujuan: string;
   Referensi: string;
+  Dompet_ID?: string;
+  Nama_Dompet?: string;
   Status: 'Tercatat' | 'Terverifikasi';
+}
+
+export interface DompetYayasan {
+  ID: string;
+  Nama_Dompet: string;
+  Tipe: TipeDompetYayasan;
+  Nomor_Akun: string;
+  Lembaga_Pihak: string;
+  Saldo: number;
+  Catatan?: string;
+  Status: AktifStatus;
+}
+
+export interface InventoriYayasan {
+  ID: string;
+  Kode_Barang: string;
+  Nama_Barang: string;
+  Kategori: KategoriInventoriYayasan;
+  Jumlah: number;
+  Satuan: string;
+  Nilai_Satuan: number;
+  Kondisi: 'Baik' | 'Perlu Perawatan' | 'Rusak';
+  Lokasi: string;
+  Penanggung_Jawab: string;
+  Tanggal_Perolehan: string;
+  Catatan?: string;
+  Rincian_Unit?: InventoriUnitDetail[];
+  Rekap_Kondisi?: InventoriKondisiRekap;
+}
+
+export interface InventoriDapur {
+  ID: string;
+  Kode_Barang: string;
+  Dapur_SPPG: string;
+  Nama_Barang: string;
+  Kategori: KategoriInventoriDapur;
+  Jumlah: number;
+  Satuan: string;
+  Stok_Minimum: number;
+  Nilai_Satuan: number;
+  Kondisi: 'Tersedia' | 'Menipis' | 'Rusak';
+  Tanggal_Update: string;
+  Catatan?: string;
+  Rincian_Unit?: InventoriUnitDetail[];
+  Rekap_Kondisi?: InventoriKondisiRekap;
 }
 
 export interface AppDatabase {
@@ -229,6 +318,11 @@ export interface AppDatabase {
   relawan: RelawanSdm[];
   anggaran: AnggaranDapur[];
   keuanganYayasan?: TransaksiKeuanganYayasan[];
+  dompetYayasan?: DompetYayasan[];
+  inventoriYayasan?: InventoriYayasan[];
+  inventoriDapur?: InventoriDapur[];
+  kategoriInventoriYayasan?: string[];
+  kategoriInventoriDapur?: string[];
   investor: InvestorDapur[];
   laporanPdf: LaporanPdf[];
   porsiHarian: PorsiHarian[];

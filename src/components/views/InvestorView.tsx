@@ -33,6 +33,8 @@ interface InvestorViewProps {
   onDeleteInvestor: (id: string) => void;
   onSavePeriodeSewa?: (record: Omit<PeriodeSewaDapur, 'ID'> & { ID?: string }) => void;
   onDeletePeriodeSewa?: (id: string) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 function getCurrentMonthIso(): string {
@@ -74,6 +76,8 @@ export function InvestorView({
   penerimaList = [],
   onSaveInvestor,
   onDeleteInvestor,
+  canEdit = true,
+  canDelete = true,
 }: InvestorViewProps) {
   const confirm = useConfirm();
 
@@ -601,37 +605,43 @@ export function InvestorView({
                         {inv.Status}
                       </span>
                     </td>
-                    <td className="py-3 px-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(inv)}
-                          title={`Edit ${inv.Nama}`}
-                          aria-label={`Edit ${inv.Nama}`}
-                          className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok = await confirm({
-                              title: 'Hapus Mitra',
-                              message: `Hapus mitra ${inv.Nama}?`,
-                              confirmLabel: 'Hapus',
-                            });
-                            if (ok) {
-                              onDeleteInvestor(inv.ID);
-                            }
-                          }}
-                          title={`Hapus ${inv.Nama}`}
-                          aria-label={`Hapus ${inv.Nama}`}
-                          className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
+                    {(canEdit || canDelete) && (
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => handleEdit(inv)}
+                              title={`Edit ${inv.Nama}`}
+                              aria-label={`Edit ${inv.Nama}`}
+                              className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Hapus Mitra',
+                                  message: `Hapus mitra ${inv.Nama}?`,
+                                  confirmLabel: 'Hapus',
+                                });
+                                if (ok) {
+                                  onDeleteInvestor(inv.ID);
+                                }
+                              }}
+                              title={`Hapus ${inv.Nama}`}
+                              aria-label={`Hapus ${inv.Nama}`}
+                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

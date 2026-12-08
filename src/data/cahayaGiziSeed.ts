@@ -1,5 +1,23 @@
 import { AppDatabase } from '../types/cahayaGizi';
 
+export const DEFAULT_KATEGORI_YAYASAN: string[] = [
+  'Tanah & Bangunan',
+  'Kendaraan',
+  'Elektronik & IT',
+  'Peralatan Kantor',
+  'Perlengkapan Medis & Gizi',
+  'Lainnya',
+];
+
+export const DEFAULT_KATEGORI_DAPUR: string[] = [
+  'Peralatan Masak',
+  'Pendingin & Penyimpanan',
+  'Alat Distribusi & Ompreng',
+  'Sanitasi & K3',
+  'Bahan Habis Pakai',
+  'Lainnya',
+];
+
 export const WILAYAH_MAP: Record<string, Record<string, Record<string, string[]>>> = {
   'DKI Jakarta': {
     'Jakarta Pusat': {
@@ -482,6 +500,11 @@ export function createInitialDatabase(): AppDatabase {
     periodeSewa: buildSeedPeriodeSewa(seedPorsiHarian),
     maintenance: buildSeedMaintenance(),
     keuanganYayasan: buildSeedKeuanganYayasan(),
+    dompetYayasan: buildSeedDompetYayasan(),
+    inventoriYayasan: buildSeedInventoriYayasan(),
+    inventoriDapur: buildSeedInventoriDapur(),
+    kategoriInventoriYayasan: [...DEFAULT_KATEGORI_YAYASAN],
+    kategoriInventoriDapur: [...DEFAULT_KATEGORI_DAPUR],
   };
 }
 
@@ -674,6 +697,8 @@ function buildSeedKeuanganYayasan() {
       Nominal: 6780000,
       Sumber_Tujuan: 'Dapur SPPG Cempaka Putih',
       Referensi: 'TRF-YYS-2026-01',
+      Dompet_ID: 'DMP-02',
+      Nama_Dompet: 'Rekening Operasional BRI Yayasan',
       Status: 'Terverifikasi' as const,
     },
     {
@@ -685,6 +710,8 @@ function buildSeedKeuanganYayasan() {
       Nominal: 7500000,
       Sumber_Tujuan: 'Dapur SPPG Kebayoran Lama',
       Referensi: 'TRF-YYS-2026-02',
+      Dompet_ID: 'DMP-02',
+      Nama_Dompet: 'Rekening Operasional BRI Yayasan',
       Status: 'Terverifikasi' as const,
     },
     {
@@ -696,6 +723,8 @@ function buildSeedKeuanganYayasan() {
       Nominal: 4500000,
       Sumber_Tujuan: 'Tim Sekretariat Yayasan',
       Referensi: 'BKK-YYS-011',
+      Dompet_ID: 'DMP-02',
+      Nama_Dompet: 'Rekening Operasional BRI Yayasan',
       Status: 'Terverifikasi' as const,
     },
     {
@@ -707,6 +736,8 @@ function buildSeedKeuanganYayasan() {
       Nominal: 1650000,
       Sumber_Tujuan: 'Kantor Sekretariat Garut',
       Referensi: 'BKK-YYS-012',
+      Dompet_ID: 'DMP-01',
+      Nama_Dompet: 'Kas Tunai Sekretariat',
       Status: 'Terverifikasi' as const,
     },
     {
@@ -718,7 +749,201 @@ function buildSeedKeuanganYayasan() {
       Nominal: 1250000,
       Sumber_Tujuan: 'Notaris & Konsultan Perizinan',
       Referensi: 'BKK-YYS-013',
+      Dompet_ID: 'DMP-01',
+      Nama_Dompet: 'Kas Tunai Sekretariat',
       Status: 'Tercatat' as const,
     },
   ];
 }
+
+export function buildSeedDompetYayasan() {
+  return [
+    {
+      ID: 'DMP-01',
+      Nama_Dompet: 'Kas Tunai Sekretariat',
+      Tipe: 'Tunai' as const,
+      Nomor_Akun: 'KAS-TUNAI-01',
+      Lembaga_Pihak: 'Brankas Bendahara Yayasan',
+      Saldo: 14500000,
+      Catatan: 'Dana kas kecil operasional harian sekretariat',
+      Status: 'Aktif' as const,
+    },
+    {
+      ID: 'DMP-02',
+      Nama_Dompet: 'Rekening Operasional BRI Yayasan',
+      Tipe: 'Rekening' as const,
+      Nomor_Akun: '0139-01-004821-30-9',
+      Lembaga_Pihak: 'Bank BRI KC Garut',
+      Saldo: 68250000,
+      Catatan: 'Rekening giro utama Yayasan Cahaya Wirabangsa',
+      Status: 'Aktif' as const,
+    },
+    {
+      ID: 'DMP-03',
+      Nama_Dompet: 'Tabungan Cadangan Pengembangan SPPG',
+      Tipe: 'Tabungan' as const,
+      Nomor_Akun: '7192-8801-2241',
+      Lembaga_Pihak: 'Bank Syariah Indonesia (BSI)',
+      Saldo: 125000000,
+      Catatan: 'Dana cadangan ekspansi dapur & program sosial',
+      Status: 'Aktif' as const,
+    },
+    {
+      ID: 'DMP-04',
+      Nama_Dompet: 'Piutang Bagi Hasil Sewa Periode Berjalan',
+      Tipe: 'Piutang' as const,
+      Nomor_Akun: 'PIU-2026-01',
+      Lembaga_Pihak: 'Unit Operasional Mitra SPPG',
+      Saldo: 18500000,
+      Catatan: 'Tagihan hak kelola yayasan yang belum jatuh tempo',
+      Status: 'Aktif' as const,
+    },
+    {
+      ID: 'DMP-05',
+      Nama_Dompet: 'Hutang Pengadaan Peralatan Dapur',
+      Tipe: 'Hutang' as const,
+      Nomor_Akun: 'HTG-2026-01',
+      Lembaga_Pihak: 'CV Mandiri Kitchen Equipment',
+      Saldo: 22000000,
+      Catatan: 'Cicilan pengadaan steamer & meja stainless tahap 2',
+      Status: 'Aktif' as const,
+    },
+  ];
+}
+
+export function buildSeedInventoriYayasan() {
+  return [
+    {
+      ID: 'INY-01',
+      Kode_Barang: 'AST-YYS-001',
+      Nama_Barang: 'Kendaraan Operasional Pick-Up Box Distribusi',
+      Kategori: 'Kendaraan' as const,
+      Jumlah: 1,
+      Satuan: 'Unit',
+      Nilai_Satuan: 145000000,
+      Kondisi: 'Baik' as const,
+      Lokasi: 'Pool Sekretariat Garut',
+      Penanggung_Jawab: 'Ir. Ridwan Kamil Fauzi',
+      Tanggal_Perolehan: '2025-02-14',
+      Catatan: 'Armada distribusi logistik & monitoring SPPG',
+    },
+    {
+      ID: 'INY-02',
+      Kode_Barang: 'AST-YYS-002',
+      Nama_Barang: 'Laptop Administrasi & Keuangan Yayasan',
+      Kategori: 'Elektronik & IT' as const,
+      Jumlah: 4,
+      Satuan: 'Unit',
+      Nilai_Satuan: 8500000,
+      Kondisi: 'Baik' as const,
+      Lokasi: 'Kantor Sekretariat Yayasan',
+      Penanggung_Jawab: 'H. Dasep Suryana, S.E.',
+      Tanggal_Perolehan: '2025-05-10',
+      Catatan: 'Digunakan tim sekretaris, bendahara, dan admin SPPG',
+    },
+    {
+      ID: 'INY-03',
+      Kode_Barang: 'AST-YYS-003',
+      Nama_Barang: 'Meja Kerja, Kursi & Lemari Arsip Legalitas',
+      Kategori: 'Peralatan Kantor' as const,
+      Jumlah: 6,
+      Satuan: 'Set',
+      Nilai_Satuan: 3200000,
+      Kondisi: 'Baik' as const,
+      Lokasi: 'Kantor Sekretariat Limbangan',
+      Penanggung_Jawab: 'Hj. Siti Aminah, S.Pd.',
+      Tanggal_Perolehan: '2024-06-20',
+      Catatan: 'Penyimpanan arsip akta, SK, dan dokumen SPJ',
+    },
+    {
+      ID: 'INY-04',
+      Kode_Barang: 'AST-YYS-004',
+      Nama_Barang: 'Timbangan Digital & Alat Ukur Antropometri Gizi',
+      Kategori: 'Perlengkapan Medis & Gizi' as const,
+      Jumlah: 10,
+      Satuan: 'Set',
+      Nilai_Satuan: 1450000,
+      Kondisi: 'Baik' as const,
+      Lokasi: 'Gudang Perlengkapan Yayasan',
+      Penanggung_Jawab: 'Siti Rahmawati, S.Gz',
+      Tanggal_Perolehan: '2026-01-12',
+      Catatan: 'Pemantauan status gizi posyandu & sekolah sasaran',
+    },
+  ];
+}
+
+export function buildSeedInventoriDapur() {
+  return [
+    {
+      ID: 'IND-01',
+      Kode_Barang: 'DPR-CP-001',
+      Dapur_SPPG: 'Dapur SPPG Cempaka Putih',
+      Nama_Barang: 'Ompreng Stainless Food-Grade (5 Sekat)',
+      Kategori: 'Alat Distribusi & Ompreng' as const,
+      Jumlah: 3000,
+      Satuan: 'Pcs',
+      Stok_Minimum: 2800,
+      Nilai_Satuan: 38000,
+      Kondisi: 'Tersedia' as const,
+      Tanggal_Update: isoDateDaysAgo(1),
+      Catatan: 'Terdistribusi harian ke SDN 01 & Posyandu Melati A',
+    },
+    {
+      ID: 'IND-02',
+      Kode_Barang: 'DPR-CP-002',
+      Dapur_SPPG: 'Dapur SPPG Cempaka Putih',
+      Nama_Barang: 'Rice Steamer Gas 24 Tray',
+      Kategori: 'Peralatan Masak' as const,
+      Jumlah: 2,
+      Satuan: 'Unit',
+      Stok_Minimum: 2,
+      Nilai_Satuan: 14500000,
+      Kondisi: 'Tersedia' as const,
+      Tanggal_Update: isoDateDaysAgo(2),
+      Catatan: 'Kondisi normal, diservis berkala',
+    },
+    {
+      ID: 'IND-03',
+      Kode_Barang: 'DPR-CP-003',
+      Dapur_SPPG: 'Dapur SPPG Cempaka Putih',
+      Nama_Barang: 'Sarung Tangan Nitrile Food-Grade',
+      Kategori: 'Bahan Habis Pakai' as const,
+      Jumlah: 8,
+      Satuan: 'Box',
+      Stok_Minimum: 10,
+      Nilai_Satuan: 65000,
+      Kondisi: 'Menipis' as const,
+      Tanggal_Update: isoDateDaysAgo(0),
+      Catatan: 'Perlu pengadaan ulang pekan ini',
+    },
+    {
+      ID: 'IND-04',
+      Kode_Barang: 'DPR-KL-001',
+      Dapur_SPPG: 'Dapur SPPG Kebayoran Lama',
+      Nama_Barang: 'Chiller Showcase Bahan Segar 1200L',
+      Kategori: 'Pendingin & Penyimpanan' as const,
+      Jumlah: 2,
+      Satuan: 'Unit',
+      Stok_Minimum: 2,
+      Nilai_Satuan: 16800000,
+      Kondisi: 'Tersedia' as const,
+      Tanggal_Update: isoDateDaysAgo(1),
+      Catatan: 'Suhu terjaga di 2°C - 4°C',
+    },
+    {
+      ID: 'IND-05',
+      Kode_Barang: 'DPR-KL-002',
+      Dapur_SPPG: 'Dapur SPPG Kebayoran Lama',
+      Nama_Barang: 'Container Thermal Box Distribusi',
+      Kategori: 'Alat Distribusi & Ompreng' as const,
+      Jumlah: 45,
+      Satuan: 'Unit',
+      Stok_Minimum: 40,
+      Nilai_Satuan: 480000,
+      Kondisi: 'Tersedia' as const,
+      Tanggal_Update: isoDateDaysAgo(3),
+      Catatan: 'Menjaga suhu makanan hangat saat pengiriman',
+    },
+  ];
+}
+

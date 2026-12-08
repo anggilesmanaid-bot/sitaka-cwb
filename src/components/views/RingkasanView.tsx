@@ -51,6 +51,8 @@ interface RingkasanViewProps {
   openPorsiModalTrigger?: number;
   onSavePorsiHarian: (record: Omit<PorsiHarian, 'ID'> & { ID?: string }) => void;
   onNavigate: (route: RouteId) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 function getTodayIso(): string {
@@ -180,6 +182,8 @@ export function RingkasanView({
   openPorsiModalTrigger = 0,
   onSavePorsiHarian,
   onNavigate,
+  canEdit = true,
+  canDelete = true,
 }: RingkasanViewProps) {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIso);
   const [chartTab, setChartTab] = useState<'7Hari' | 'Sasaran' | 'Dapur'>('7Hari');
@@ -398,16 +402,18 @@ export function RingkasanView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setProfilModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Pencil className="w-3.5 h-3.5 text-slate-500" />
-              <span>Edit Profil</span>
-            </button>
-          </div>
+          {canEdit && (
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setProfilModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Pencil className="w-3.5 h-3.5 text-slate-500" />
+                <span>Edit Profil</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="mt-5 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
@@ -552,6 +558,8 @@ export function RingkasanView({
         items={legalitasItems}
         onSaveItems={handleSaveLegalitas}
         onRefreshItems={handleRefreshLegalitas}
+        canEdit={canEdit}
+        canDelete={canDelete}
       />
 
       {/* Row 2: 12-Col Split -> Smooth Royal-Blue Spline Chart (Left 8) + Porsi Harian Dapur (Right 4) */}
@@ -1002,7 +1010,11 @@ export function RingkasanView({
       </div>
 
       {/* Row 4: Data Pengurus Yayasan */}
-      <PengurusYayasanPanel namaYayasan={profilYayasan.namaYayasan} />
+      <PengurusYayasanPanel
+        namaYayasan={profilYayasan.namaYayasan}
+        canEdit={canEdit}
+        canDelete={canDelete}
+      />
 
       {/* Modal Input / Edit Porsi Harian */}
       <PorsiHarianModal

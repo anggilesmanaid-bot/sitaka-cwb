@@ -7,17 +7,26 @@ import {
   FileText,
   Home,
   Landmark,
+  LogOut,
+  Package,
   Settings,
   UserCheck,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
-import { DapurComputed, KeuanganSubTab, RouteId } from '../types/cahayaGizi';
+import {
+  DapurComputed,
+  InventoriSubTab,
+  KeuanganSubTab,
+  RouteId,
+} from '../types/cahayaGizi';
+import { AuthSession } from '../utils/auth';
 
 interface SidebarProps {
   activeRoute: RouteId;
   keuanganSubTab: KeuanganSubTab;
+  inventoriSubTab: InventoriSubTab;
   pdfCount: number;
   penerimaCount: number;
   dapurList: DapurComputed[];
@@ -25,10 +34,13 @@ interface SidebarProps {
   onCloseMobile: () => void;
   onSelectRoute: (route: RouteId) => void;
   onSelectKeuanganSubTab: (sub: KeuanganSubTab) => void;
+  onSelectInventoriSubTab: (sub: InventoriSubTab) => void;
   onExportDatabase: () => void;
   onResetDatabase: () => void;
   onOpenSettings: () => void;
   adminAvatar?: string;
+  currentUser: AuthSession;
+  onLogout: () => void;
 }
 
 interface NavItem {
@@ -42,6 +54,7 @@ interface NavItem {
 export function Sidebar({
   activeRoute,
   keuanganSubTab,
+  inventoriSubTab,
   pdfCount,
   penerimaCount,
   dapurList,
@@ -49,16 +62,25 @@ export function Sidebar({
   onCloseMobile,
   onSelectRoute,
   onSelectKeuanganSubTab,
+  onSelectInventoriSubTab,
   onOpenSettings,
   adminAvatar,
+  currentUser,
+  onLogout,
 }: SidebarProps) {
   const [keuanganExpanded, setKeuanganExpanded] = useState(
     () => activeRoute === 'anggaranSppg'
+  );
+  const [inventoriExpanded, setInventoriExpanded] = useState(
+    () => activeRoute === 'inventori'
   );
 
   useEffect(() => {
     if (activeRoute === 'anggaranSppg') {
       setKeuanganExpanded(true);
+    }
+    if (activeRoute === 'inventori') {
+      setInventoriExpanded(true);
     }
   }, [activeRoute]);
 
@@ -71,6 +93,13 @@ export function Sidebar({
     onSelectKeuanganSubTab(sub);
     onSelectRoute('anggaranSppg');
     setKeuanganExpanded(true);
+    onCloseMobile();
+  };
+
+  const handleSelectInventoriSub = (sub: InventoriSubTab) => {
+    onSelectInventoriSubTab(sub);
+    onSelectRoute('inventori');
+    setInventoriExpanded(true);
     onCloseMobile();
   };
 
@@ -94,6 +123,7 @@ export function Sidebar({
     },
     { id: 'sekolahPosyandu', label: 'Sekolah & Posyandu', icon: Building2 },
     { id: 'anggaranSppg', label: 'Keuangan', icon: Wallet },
+    { id: 'inventori', label: 'Inventori', icon: Package },
     { id: 'investor', label: 'Mitra', icon: Landmark },
     {
       id: 'laporanPdf',
@@ -103,6 +133,12 @@ export function Sidebar({
       badgeTone: 'rose',
     },
   ];
+
+  const initials = currentUser.displayName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() || '')
+    .join('') || 'CW';
 
   return (
     <>
@@ -116,12 +152,12 @@ export function Sidebar({
 
       <aside
         aria-label="Navigasi utama"
-        className={`w-64 lg:w-[244px] shrink-0 bg-[#EAF4EE]/95 lg:bg-[#EAF4EE]/75 border-r border-slate-200/70 flex flex-col justify-between fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-40 transition-transform duration-200 overflow-y-auto column-scroll ${
+        className={`w-64 lg:w-[244px] shrink-0 liquid-glass-rail flex flex-col justify-between fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 left-0 z-40 transition-transform duration-200 overflow-y-auto column-scroll ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         <div>
-          {/* Brand Lockup matching geometric stacked layers icon */}
+          {/* Brand Lockup */}
           <div className="px-5 pt-6 pb-5 flex items-center justify-between gap-2">
             <button
               type="button"
@@ -160,6 +196,7 @@ export function Sidebar({
               const Icon = item.icon;
               const isActive = activeRoute === item.id;
               const isKeuangan = item.id === 'anggaranSppg';
+              const isInventori = item.id === 'inventori';
 
               if (isKeuangan) {
                 return (
@@ -204,8 +241,8 @@ export function Sidebar({
                           onClick={() => handleSelectKeuanganSub('yayasan')}
                           className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] transition-colors whitespace-nowrap ${
                             isActive && keuanganSubTab === 'yayasan'
-                              ? 'bg-white text-[#15803D] font-semibold shadow-2xs'
-                              : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 font-medium'
+                              ? 'bg-white/80 dark:bg-slate-800/75 backdrop-blur-md text-[#15803D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_8px_-2px_rgba(6,78,59,0.08)]'
+                              : 'text-slate-600 hover:bg-white/55 dark:hover:bg-slate-800/45 hover:text-slate-900 font-medium'
                           }`}
                         >
                           <span className="truncate">Keuangan Yayasan</span>
@@ -215,11 +252,77 @@ export function Sidebar({
                           onClick={() => handleSelectKeuanganSub('dapur')}
                           className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] transition-colors whitespace-nowrap ${
                             isActive && keuanganSubTab === 'dapur'
-                              ? 'bg-white text-[#15803D] font-semibold shadow-2xs'
-                              : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 font-medium'
+                              ? 'bg-white/80 dark:bg-slate-800/75 backdrop-blur-md text-[#15803D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_8px_-2px_rgba(6,78,59,0.08)]'
+                              : 'text-slate-600 hover:bg-white/55 dark:hover:bg-slate-800/45 hover:text-slate-900 font-medium'
                           }`}
                         >
                           <span className="truncate">Keuangan Dapur SPPG</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              if (isInventori) {
+                return (
+                  <div key={item.id} className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeRoute === 'inventori') {
+                          setInventoriExpanded((prev) => !prev);
+                        } else {
+                          setInventoriExpanded(true);
+                          onSelectRoute('inventori');
+                          onCloseMobile();
+                        }
+                      }}
+                      aria-expanded={inventoriExpanded}
+                      className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#15803D] text-white font-semibold shadow-[0_6px_16px_-6px_rgba(21,128,61,0.48)]'
+                          : 'text-slate-600 hover:bg-white/75 hover:text-slate-900'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            isActive ? 'text-white' : 'text-slate-500'
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                          inventoriExpanded ? 'rotate-180' : ''
+                        } ${isActive ? 'text-white/90' : 'text-slate-400'}`}
+                      />
+                    </button>
+
+                    {inventoriExpanded && (
+                      <div className="pl-5 space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectInventoriSub('yayasan')}
+                          className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] transition-colors whitespace-nowrap ${
+                            isActive && inventoriSubTab === 'yayasan'
+                              ? 'bg-white/80 dark:bg-slate-800/75 backdrop-blur-md text-[#15803D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_8px_-2px_rgba(6,78,59,0.08)]'
+                              : 'text-slate-600 hover:bg-white/55 dark:hover:bg-slate-800/45 hover:text-slate-900 font-medium'
+                          }`}
+                        >
+                          <span className="truncate">Inventori Yayasan</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectInventoriSub('dapur')}
+                          className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] transition-colors whitespace-nowrap ${
+                            isActive && inventoriSubTab === 'dapur'
+                              ? 'bg-white/80 dark:bg-slate-800/75 backdrop-blur-md text-[#15803D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_8px_-2px_rgba(6,78,59,0.08)]'
+                              : 'text-slate-600 hover:bg-white/55 dark:hover:bg-slate-800/45 hover:text-slate-900 font-medium'
+                          }`}
+                        >
+                          <span className="truncate">Inventori Dapur</span>
                         </button>
                       </div>
                     )}
@@ -252,28 +355,27 @@ export function Sidebar({
           </nav>
         </div>
 
-
-            {/* Bottom Profile Card & Settings */}
+        {/* Bottom Profile Card, Settings & Logout */}
         <div className="p-3.5 space-y-2.5">
-          <div className="w-full bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-[0_2px_10px_-3px_rgba(6,78,59,0.07)] flex items-center justify-between gap-2 text-left">
+          <div className="w-full glass-panel rounded-2xl p-2.5 flex items-center justify-between gap-2 text-left">
             <button
               type="button"
               onClick={onOpenSettings}
               className="flex items-center gap-2.5 min-w-0 flex-1 text-left focus:outline-none group"
             >
               <div className="w-9 h-9 rounded-xl overflow-hidden bg-gradient-to-br from-[#15803D] to-emerald-400 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                {adminAvatar ? (
-                  <img src={adminAvatar} alt="Admin" className="w-full h-full object-cover" />
+                {adminAvatar && currentUser.role === 'admin' ? (
+                  <img src={adminAvatar} alt={currentUser.displayName} className="w-full h-full object-cover" />
                 ) : (
-                  <span>CW</span>
+                  <span>{initials}</span>
                 )}
               </div>
               <div className="min-w-0">
                 <p className="text-[12.5px] font-semibold text-slate-900 group-hover:text-[#15803D] transition-colors truncate leading-tight">
-                  Admin Wirabangsa
+                  {currentUser.displayName}
                 </p>
-                <p className="text-[11px] text-slate-500 truncate leading-tight mt-0.5">
-                  Yayasan Cahaya
+                <p className="text-[10.5px] text-slate-500 truncate leading-tight mt-0.5">
+                  {currentUser.role === 'admin' ? 'Admin' : 'Pengurus · Baca Saja'}
                 </p>
               </div>
             </button>
@@ -286,6 +388,15 @@ export function Sidebar({
                 title="Pengaturan Sistem"
               >
                 <Settings className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                aria-label="Keluar Sistem"
+                className="p-1.5 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                title="Keluar Sistem"
+              >
+                <LogOut className="w-4 h-4" />
               </button>
             </div>
           </div>

@@ -1,24 +1,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Menu, RefreshCw, Search, X } from 'lucide-react';
+import { Lock, Menu, RefreshCw, Search, X } from 'lucide-react';
+import { LoginView } from './components/LoginView';
+import { loadPengurusYayasan } from './components/PengurusYayasanPanel';
+import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
+import { useConfirm } from './components/ConfirmDialog';
 import { AnggaranView } from './components/views/AnggaranView';
+import { InventoriView } from './components/views/InventoriView';
 import { InvestorView } from './components/views/InvestorView';
 import { KelolaDapurView } from './components/views/KelolaDapurView';
 import { LaporanPdfView } from './components/views/LaporanPdfView';
 import { PenerimaView } from './components/views/PenerimaView';
-import { RelawanView } from './components/views/RelawanView';
+import { PublicRelawanFormPage, RelawanView } from './components/views/RelawanView';
 import { RingkasanView } from './components/views/RingkasanView';
 import { SekolahPosyanduView } from './components/views/SekolahPosyanduView';
 import { StatistikDapurView } from './components/views/StatistikDapurView';
-import { SettingsModal } from './components/SettingsModal';
-import { useConfirm } from './components/ConfirmDialog';
-import { createInitialDatabase } from './data/cahayaGiziSeed';
+import {
+  createInitialDatabase,
+  DEFAULT_KATEGORI_DAPUR,
+  DEFAULT_KATEGORI_YAYASAN,
+} from './data/cahayaGiziSeed';
 import {
   AnggaranDapur,
   AppDatabase,
   DapurSppg,
+  DompetYayasan,
+  InventoriDapur,
+  InventoriSubTab,
+  InventoriYayasan,
   InvestorDapur,
   KeuanganSubTab,
+  KeuanganYayasanSubView,
   LaporanPdf,
   MaintenanceDapur,
   PenerimaManfaat,
@@ -27,8 +39,25 @@ import {
   RelawanSdm,
   RouteId,
   SekolahPosyandu,
+  ThemeMode,
   TransaksiKeuanganYayasan,
 } from './types/cahayaGizi';
+import {
+  applyThemeMode,
+  AuthSession,
+  createPengurusAccount,
+  deleteAccount,
+  getCurrentSession,
+  loadAccounts,
+  loadThemeMode,
+  logoutSession,
+  resetAdminToDefault,
+  saveThemeMode,
+  setCurrentSession,
+  toggleAccountActive,
+  updateAccountCredentials,
+  UserAccount,
+} from './utils/auth';
 import {
   computeDapurRingkasan,
   computeInvestorRingkasan,
@@ -41,7 +70,7 @@ const STORAGE_KEY = 'cahaya_gizi_wirabangsa_v1';
 const ROUTE_TITLES: Record<RouteId, { crumb: string; title: string }> = {
   ringkasan: {
     crumb: 'Ringkasan',
-    title: 'Selamat datang, Admin Yayasan',
+    title: 'Selamat datang di SITAKA Yayasan',
   },
   kelolaDapur: {
     crumb: 'Kelola Dapur',
@@ -66,6 +95,10 @@ const ROUTE_TITLES: Record<RouteId, { crumb: string; title: string }> = {
   anggaranSppg: {
     crumb: 'Keuangan',
     title: 'Keuangan Yayasan & Dapur SPPG',
+  },
+  inventori: {
+    crumb: 'Inventori',
+    title: 'Inventori Yayasan & Dapur SPPG',
   },
   investor: {
     crumb: 'Mitra',
@@ -105,6 +138,17 @@ function loadDatabase(): AppDatabase {
           periodeSewa: parsed.periodeSewa || fallback.periodeSewa,
           maintenance: parsed.maintenance || fallback.maintenance,
           keuanganYayasan: parsed.keuanganYayasan || fallback.keuanganYayasan,
+          dompetYayasan: parsed.dompetYayasan || fallback.dompetYayasan,
+          inventoriYayasan: parsed.inventoriYayasan || fallback.inventoriYayasan,
+          inventoriDapur: parsed.inventoriDapur || fallback.inventoriDapur,
+          kategoriInventoriYayasan:
+            parsed.kategoriInventoriYayasan && parsed.kategoriInventoriYayasan.length > 0
+              ? parsed.kategoriInventoriYayasan
+              : fallback.kategoriInventoriYayasan,
+          kategoriInventoriDapur:
+            parsed.kategoriInventoriDapur && parsed.kategoriInventoriDapur.length > 0
+              ? parsed.kategoriInventoriDapur
+              : fallback.kategoriInventoriDapur,
         };
       }
     }
@@ -114,18 +158,32 @@ function loadDatabase(): AppDatabase {
   return createInitialDatabase();
 }
 
+function isPublicRelawanQuery(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('form') === 'relawan';
+}
+
 interface SearchHit {
   id: string;
   label: string;
   meta: string;
   route: RouteId;
   badge: string;
+  inventoriSub?: InventoriSubTab;
 }
 
 export default function App() {
   const [db, setDb] = useState<AppDatabase>(loadDatabase);
+  const [currentUser, setCurrentUser] = useState<AuthSession | null>(getCurrentSession);
+  const [accounts, setAccounts] = useState<UserAccount[]>(loadAccounts);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(loadThemeMode);
+  const [publicRelawanMode, setPublicRelawanMode] = useState<boolean>(isPublicRelawanQuery);
+
   const [activeRoute, setActiveRoute] = useState<RouteId>('ringkasan');
   const [keuanganSubTab, setKeuanganSubTab] = useState<KeuanganSubTab>('yayasan');
+  const [yayasanSubView, setYayasanSubView] = useState<KeuanganYayasanSubView>('beranda');
+  const [inventoriSubTab, setInventoriSubTab] = useState<InventoriSubTab>('yayasan');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [syncSpinning, setSyncSpinning] = useState(false);
@@ -170,6 +228,11 @@ export default function App() {
   });
 
   useEffect(() => {
+    applyThemeMode(themeMode);
+    saveThemeMode(themeMode);
+  }, [themeMode]);
+
+  useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     } catch {
@@ -199,6 +262,9 @@ export default function App() {
     const timer = window.setTimeout(() => setToastMsg(null), 2800);
     return () => window.clearTimeout(timer);
   }, [toastMsg]);
+
+  const canEdit = currentUser?.role === 'admin';
+  const canDelete = currentUser?.role === 'admin';
 
   const dapurComputed = useMemo(() => computeDapurRingkasan(db), [db]);
   const investorComputed = useMemo(
@@ -272,6 +338,32 @@ export default function App() {
       }
     }
 
+    for (const iy of db.inventoriYayasan || []) {
+      if (iy.Nama_Barang.toLowerCase().includes(q) || iy.Kode_Barang.toLowerCase().includes(q)) {
+        hits.push({
+          id: `iy-${iy.ID}`,
+          label: iy.Nama_Barang,
+          meta: `${iy.Kode_Barang} · ${iy.Lokasi}`,
+          route: 'inventori',
+          badge: 'Inv. Yayasan',
+          inventoriSub: 'yayasan',
+        });
+      }
+    }
+
+    for (const idp of db.inventoriDapur || []) {
+      if (idp.Nama_Barang.toLowerCase().includes(q) || idp.Kode_Barang.toLowerCase().includes(q)) {
+        hits.push({
+          id: `idp-${idp.ID}`,
+          label: idp.Nama_Barang,
+          meta: `${idp.Kode_Barang} · ${idp.Dapur_SPPG}`,
+          route: 'inventori',
+          badge: 'Inv. Dapur',
+          inventoriSub: 'dapur',
+        });
+      }
+    }
+
     for (const inv of db.investor) {
       if (inv.Nama.toLowerCase().includes(q) || inv.Dapur_SPPG.toLowerCase().includes(q)) {
         hits.push({
@@ -279,7 +371,7 @@ export default function App() {
           label: inv.Nama,
           meta: `${inv.Persentase_Bagian}% · ${inv.Dapur_SPPG}`,
           route: 'investor',
-          badge: 'Investor',
+          badge: 'Mitra',
         });
       }
     }
@@ -287,8 +379,12 @@ export default function App() {
     return hits.slice(0, 8);
   }, [globalSearch, db]);
 
-  // Save & Delete handlers
+  // Save & Delete handlers with RBAC enforcement
   const handleSaveDapur = (record: Omit<DapurSppg, 'ID'> & { ID?: string }) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     setDb((prev) => {
       if (record.ID) {
         const old = prev.dapur.find((d) => d.ID === record.ID);
@@ -329,6 +425,9 @@ export default function App() {
             maintenance: (prev.maintenance || []).map((m) =>
               m.Dapur_SPPG === oldName ? { ...m, Dapur_SPPG: newName } : m
             ),
+            inventoriDapur: (prev.inventoriDapur || []).map((id) =>
+              id.Dapur_SPPG === oldName ? { ...id, Dapur_SPPG: newName } : id
+            ),
           };
         }
 
@@ -347,6 +446,10 @@ export default function App() {
   };
 
   const handleDeleteDapur = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       dapur: prev.dapur.filter((d) => d.ID !== id),
@@ -357,6 +460,10 @@ export default function App() {
   const handleSaveRelawan = (
     record: Omit<RelawanSdm, 'ID' | 'Masuk_Biaya_Operasional'> & { ID?: string }
   ) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     const masukBiayaOperasional: 'Ya' | 'Tidak' =
       record.Peran_Struktur === 'Relawan' ? 'Ya' : 'Tidak';
 
@@ -390,6 +497,10 @@ export default function App() {
   };
 
   const handleDeleteRelawan = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       relawan: prev.relawan.filter((r) => r.ID !== id),
@@ -398,6 +509,10 @@ export default function App() {
   };
 
   const handleSavePenerima = (record: Omit<PenerimaManfaat, 'ID'> & { ID?: string }) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     setDb((prev) => {
       const syncedSekolah = ensureSekolahSynced(
         prev.sekolahPosyandu,
@@ -432,7 +547,37 @@ export default function App() {
     notify('Data Penerima Manfaat tersimpan & tersinkron');
   };
 
+  const handleImportPenerima = (records: Array<Omit<PenerimaManfaat, 'ID'>>) => {
+    if (records.length === 0) return;
+    setDb((prev) => {
+      let syncedSekolah = [...prev.sekolahPosyandu];
+      const imported: PenerimaManfaat[] = records.map((rec, idx) => {
+        syncedSekolah = ensureSekolahSynced(
+          syncedSekolah,
+          rec.Sekolah_Posyandu,
+          rec.Kategori,
+          rec.Wilayah,
+          rec.Dapur_SPPG
+        );
+        return {
+          ...rec,
+          ID: `${generateId('PM')}-${idx}`,
+        };
+      });
+      return {
+        ...prev,
+        sekolahPosyandu: syncedSekolah,
+        penerima: [...imported, ...prev.penerima],
+      };
+    });
+    notify(`${records.length} data penerima manfaat berhasil diimpor & tersinkron`);
+  };
+
   const handleDeletePenerima = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       penerima: prev.penerima.filter((p) => p.ID !== id),
@@ -443,6 +588,10 @@ export default function App() {
   const handleSaveSekolah = (
     record: Omit<SekolahPosyandu, 'ID'> & { ID?: string; _Old_Nama_Lembaga?: string }
   ) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     setDb((prev) => {
       const { _Old_Nama_Lembaga, ...cleanRecord } = record;
       if (cleanRecord.ID) {
@@ -485,6 +634,10 @@ export default function App() {
   };
 
   const handleDeleteSekolah = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       sekolahPosyandu: prev.sekolahPosyandu.filter((s) => s.ID !== id),
@@ -493,6 +646,10 @@ export default function App() {
   };
 
   const handleSaveAnggaran = (record: Omit<AnggaranDapur, 'ID'> & { ID?: string }) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     setDb((prev) => {
       if (record.ID) {
         return {
@@ -514,6 +671,10 @@ export default function App() {
   };
 
   const handleDeleteAnggaran = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       anggaran: prev.anggaran.filter((a) => a.ID !== id),
@@ -524,6 +685,10 @@ export default function App() {
   const handleSaveKeuanganYayasan = (
     record: Omit<TransaksiKeuanganYayasan, 'ID'> & { ID?: string }
   ) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     setDb((prev) => {
       const existing = prev.keuanganYayasan || [];
       if (record.ID) {
@@ -544,6 +709,10 @@ export default function App() {
   };
 
   const handleDeleteKeuanganYayasan = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       keuanganYayasan: (prev.keuanganYayasan || []).filter((t) => t.ID !== id),
@@ -551,7 +720,191 @@ export default function App() {
     notify('Transaksi Keuangan Yayasan dihapus');
   };
 
+  const handleSaveDompet = (record: Omit<DompetYayasan, 'ID'> & { ID?: string }) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
+    setDb((prev) => {
+      const existing = prev.dompetYayasan || [];
+      if (record.ID) {
+        return {
+          ...prev,
+          dompetYayasan: existing.map((d) =>
+            d.ID === record.ID ? { ...d, ...record, ID: record.ID! } : d
+          ),
+        };
+      }
+      const created: DompetYayasan = {
+        ...record,
+        ID: generateId('DMP'),
+      };
+      return { ...prev, dompetYayasan: [created, ...existing] };
+    });
+    notify('Data Dompet Yayasan tersimpan');
+  };
+
+  const handleDeleteDompet = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      dompetYayasan: (prev.dompetYayasan || []).filter((d) => d.ID !== id),
+    }));
+    notify('Dompet Yayasan dihapus');
+  };
+
+  const handleSaveInventoriYayasan = (
+    record: Omit<InventoriYayasan, 'ID'> & { ID?: string }
+  ) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
+    setDb((prev) => {
+      const existing = prev.inventoriYayasan || [];
+      if (record.ID) {
+        return {
+          ...prev,
+          inventoriYayasan: existing.map((item) =>
+            item.ID === record.ID ? { ...item, ...record, ID: record.ID! } : item
+          ),
+        };
+      }
+      const created: InventoriYayasan = {
+        ...record,
+        ID: generateId('INVY'),
+      };
+      return { ...prev, inventoriYayasan: [created, ...existing] };
+    });
+    notify('Inventori Yayasan tersimpan & tersinkron ke Aset Fisik');
+  };
+
+  const handleDeleteInventoriYayasan = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      inventoriYayasan: (prev.inventoriYayasan || []).filter((i) => i.ID !== id),
+    }));
+    notify('Item Inventori Yayasan dihapus');
+  };
+
+  const handleSaveInventoriDapur = (
+    record: Omit<InventoriDapur, 'ID'> & { ID?: string }
+  ) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
+    setDb((prev) => {
+      const existing = prev.inventoriDapur || [];
+      if (record.ID) {
+        return {
+          ...prev,
+          inventoriDapur: existing.map((item) =>
+            item.ID === record.ID ? { ...item, ...record, ID: record.ID! } : item
+          ),
+        };
+      }
+      const created: InventoriDapur = {
+        ...record,
+        ID: generateId('INVD'),
+      };
+      return { ...prev, inventoriDapur: [created, ...existing] };
+    });
+    notify('Inventori Dapur SPPG tersimpan');
+  };
+
+  const handleDeleteInventoriDapur = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      inventoriDapur: (prev.inventoriDapur || []).filter((i) => i.ID !== id),
+    }));
+    notify('Item Inventori Dapur dihapus');
+  };
+
+  const handleUpdateKategoriYayasan = (
+    nextCategories: string[],
+    renameFromTo?: { from: string; to: string }
+  ) => {
+    if (!canEdit) {
+      notify('Akses pengurus tidak dapat mengedit kategori');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      kategoriInventoriYayasan: nextCategories,
+      inventoriYayasan: renameFromTo
+        ? (prev.inventoriYayasan || []).map((item) =>
+            item.Kategori === renameFromTo.from ? { ...item, Kategori: renameFromTo.to } : item
+          )
+        : prev.inventoriYayasan,
+    }));
+    notify('Kategori inventori yayasan diperbarui');
+  };
+
+  const handleBatchAssignKategoriYayasan = (updates: Record<string, string>) => {
+    if (!canEdit) {
+      notify('Akses pengurus tidak dapat mengedit kategori barang');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      inventoriYayasan: (prev.inventoriYayasan || []).map((item) =>
+        updates[item.ID] ? { ...item, Kategori: updates[item.ID] } : item
+      ),
+    }));
+    notify('Pengkategorian aset yayasan diperbarui');
+  };
+
+  const handleUpdateKategoriDapur = (
+    nextCategories: string[],
+    renameFromTo?: { from: string; to: string }
+  ) => {
+    if (!canEdit) {
+      notify('Akses pengurus tidak dapat mengedit kategori');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      kategoriInventoriDapur: nextCategories,
+      inventoriDapur: renameFromTo
+        ? (prev.inventoriDapur || []).map((item) =>
+            item.Kategori === renameFromTo.from ? { ...item, Kategori: renameFromTo.to } : item
+          )
+        : prev.inventoriDapur,
+    }));
+    notify('Kategori inventori dapur diperbarui');
+  };
+
+  const handleBatchAssignKategoriDapur = (updates: Record<string, string>) => {
+    if (!canEdit) {
+      notify('Akses pengurus tidak dapat mengedit kategori barang');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      inventoriDapur: (prev.inventoriDapur || []).map((item) =>
+        updates[item.ID] ? { ...item, Kategori: updates[item.ID] } : item
+      ),
+    }));
+    notify('Pengkategorian barang dapur diperbarui');
+  };
+
   const handleSaveInvestor = (record: Omit<InvestorDapur, 'ID'> & { ID?: string }) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     setDb((prev) => {
       if (record.ID) {
         return {
@@ -571,6 +924,10 @@ export default function App() {
   };
 
   const handleDeleteInvestor = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       investor: prev.investor.filter((i) => i.ID !== id),
@@ -587,6 +944,10 @@ export default function App() {
   };
 
   const handleDeletePdf = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       laporanPdf: prev.laporanPdf.filter((l) => l.ID !== id),
@@ -595,6 +956,10 @@ export default function App() {
   };
 
   const handleSavePorsiHarian = (record: Omit<PorsiHarian, 'ID'> & { ID?: string }) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     setDb((prev) => {
       const existingIdx = prev.porsiHarian.findIndex(
         (p) =>
@@ -603,6 +968,10 @@ export default function App() {
       );
 
       if (existingIdx !== -1) {
+        if (!canEdit) {
+          notify('Akses pengurus tidak dapat mengedit data');
+          return prev;
+        }
         const updated = [...prev.porsiHarian];
         updated[existingIdx] = {
           ...updated[existingIdx],
@@ -622,6 +991,10 @@ export default function App() {
   };
 
   const handleDeletePorsiHarian = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       porsiHarian: prev.porsiHarian.filter((p) => p.ID !== id),
@@ -632,6 +1005,10 @@ export default function App() {
   const handleSavePeriodeSewa = (
     record: Omit<PeriodeSewaDapur, 'ID'> & { ID?: string }
   ) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     setDb((prev) => {
       const list = prev.periodeSewa || [];
       const existingIdx = list.findIndex(
@@ -640,6 +1017,7 @@ export default function App() {
           (p.Periode === record.Periode && p.Dapur_SPPG === record.Dapur_SPPG)
       );
       if (existingIdx !== -1) {
+        if (!canEdit) return prev;
         const updated = [...list];
         updated[existingIdx] = {
           ...updated[existingIdx],
@@ -658,6 +1036,10 @@ export default function App() {
   };
 
   const handleDeletePeriodeSewa = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       periodeSewa: (prev.periodeSewa || []).filter((p) => p.ID !== id),
@@ -668,6 +1050,10 @@ export default function App() {
   const handleSaveMaintenance = (
     record: Omit<MaintenanceDapur, 'ID'> & { ID?: string }
   ) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
     setDb((prev) => {
       const list = prev.maintenance || [];
       if (record.ID) {
@@ -688,6 +1074,10 @@ export default function App() {
   };
 
   const handleDeleteMaintenance = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
     setDb((prev) => ({
       ...prev,
       maintenance: (prev.maintenance || []).filter((m) => m.ID !== id),
@@ -697,6 +1087,7 @@ export default function App() {
 
   const handleSync = () => {
     setSyncSpinning(true);
+    setDb(loadDatabase());
     window.setTimeout(() => {
       setSyncSpinning(false);
       notify('Data tersinkronisasi');
@@ -720,6 +1111,10 @@ export default function App() {
   const confirm = useConfirm();
 
   const handleResetDatabase = async () => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat mereset database');
+      return;
+    }
     const ok = await confirm({
       title: 'Reset Data Aplikasi',
       message: 'Kembalikan seluruh data ke data awal Yayasan Cahaya Wirabangsa?',
@@ -729,6 +1124,52 @@ export default function App() {
     setDb(createInitialDatabase());
     notify('Data dikembalikan ke setelan awal');
   };
+
+  const handleLogout = () => {
+    logoutSession();
+    setCurrentUser(null);
+    setSettingsOpen(false);
+    notify('Anda telah keluar dari sistem');
+  };
+
+  const exitPublicFormMode = () => {
+    setPublicRelawanMode(false);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('form');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  };
+
+  // Public Volunteer Registration Form Mode (?form=relawan or clicked from login/relawan)
+  if (publicRelawanMode) {
+    return (
+      <PublicRelawanFormPage
+        onBackToApp={exitPublicFormMode}
+        onSyncedSubmit={(newRelawan) => {
+          setDb((prev) => ({
+            ...prev,
+            relawan: [newRelawan, ...prev.relawan.filter((r) => r.ID !== newRelawan.ID)],
+          }));
+          notify(`Pendaftaran ${newRelawan.Nama_Lengkap} tersinkron ke Relawan & SDM`);
+        }}
+      />
+    );
+  }
+
+  // Login Gate when unauthenticated
+  if (!currentUser) {
+    return (
+      <LoginView
+        onLoginSuccess={(session) => {
+          setCurrentUser(session);
+          setAccounts(loadAccounts());
+          notify(`Selamat datang, ${session.displayName}`);
+        }}
+        onOpenPublicRelawanForm={() => setPublicRelawanMode(true)}
+      />
+    );
+  }
 
   const headerMeta =
     activeRoute === 'anggaranSppg'
@@ -741,13 +1182,31 @@ export default function App() {
             crumb: 'Keuangan · Keuangan Dapur SPPG',
             title: 'Keuangan & Anggaran Dapur SPPG',
           }
-      : ROUTE_TITLES[activeRoute];
+      : activeRoute === 'inventori'
+        ? inventoriSubTab === 'yayasan'
+          ? {
+              crumb: 'Inventori · Inventori Yayasan',
+              title: 'Inventori Aset Yayasan Cahaya Wirabangsa',
+            }
+          : {
+              crumb: 'Inventori · Inventori Dapur',
+              title: 'Inventori & Perlengkapan Dapur SPPG',
+            }
+        : ROUTE_TITLES[activeRoute];
+
+  const userInitials =
+    currentUser.displayName
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((s) => s[0]?.toUpperCase() || '')
+      .join('') || 'CW';
 
   return (
     <div className="min-h-screen aisle-canvas text-slate-900 flex">
       <Sidebar
         activeRoute={activeRoute}
         keuanganSubTab={keuanganSubTab}
+        inventoriSubTab={inventoriSubTab}
         pdfCount={db.laporanPdf.length}
         penerimaCount={db.penerima.length}
         dapurList={dapurComputed}
@@ -755,24 +1214,26 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
         onSelectRoute={(route) => setActiveRoute(route)}
         onSelectKeuanganSubTab={(sub) => setKeuanganSubTab(sub)}
+        onSelectInventoriSubTab={(sub) => setInventoriSubTab(sub)}
         onExportDatabase={handleExportDatabase}
         onResetDatabase={handleResetDatabase}
         onOpenSettings={() => setSettingsOpen(true)}
         adminAvatar={adminAvatar}
+        currentUser={currentUser}
+        onLogout={handleLogout}
       />
 
       <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-5 lg:py-6 flex flex-col">
         <div className="w-full max-w-[1280px] mx-auto flex-1 flex flex-col">
-          {/* 2-Tier Top Header matching reference */}
+          {/* 2-Tier Top Header */}
           <header className="space-y-4 mb-6">
-            {/* Tier 1: Greeting / Page Title + Action Cluster */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
                   aria-label="Buka navigasi"
-                  className="lg:hidden p-2.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 shadow-2xs shrink-0"
+                  className="lg:hidden p-2.5 rounded-xl liquid-glass-bar text-slate-700 shrink-0"
                 >
                   <Menu className="w-5 h-5" />
                 </button>
@@ -785,39 +1246,50 @@ export default function App() {
                     </p>
                   )}
                   <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight truncate">
-                    {headerMeta.title}
+                    {activeRoute === 'ringkasan'
+                      ? `Selamat datang, ${currentUser.displayName}`
+                      : headerMeta.title}
                   </h1>
                 </div>
               </div>
 
               <div className="flex items-center gap-2.5 shrink-0">
+                {currentUser.role === 'pengurus' && (
+                  <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                    <Lock className="w-3 h-3" />
+                    <span>Akses Pengurus · Tidak Bisa Edit/Hapus</span>
+                  </span>
+                )}
+
                 <button
                   type="button"
                   onClick={handleSync}
                   title="Sinkronkan Data"
                   aria-label="Sinkronkan Data"
-                  className="relative w-10 h-10 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 text-slate-600 hover:text-[#15803D] shadow-[0_2px_10px_-4px_rgba(6,78,59,0.08)] flex items-center justify-center transition-colors"
+                  className="relative w-10 h-10 rounded-xl liquid-glass-bar text-slate-600 hover:text-[#15803D] flex items-center justify-center transition-colors"
                 >
                   <RefreshCw className={`w-4 h-4 ${syncSpinning ? 'animate-spin' : ''}`} />
                   <span className="absolute top-2.5 right-2.5 w-1.5 h-1.5 rounded-full bg-[#E11D48]" />
                 </button>
 
-                <div
-                  title="Admin Yayasan Cahaya Wirabangsa"
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  title={`${currentUser.displayName} · Pengaturan`}
                   className="hidden sm:flex w-10 h-10 rounded-xl overflow-hidden bg-gradient-to-br from-[#15803D] to-emerald-400 text-white text-xs font-bold items-center justify-center shadow-xs border-2 border-white"
                 >
-                  {adminAvatar ? (
-                    <img src={adminAvatar} alt="Admin" className="w-full h-full object-cover" />
+                  {adminAvatar && currentUser.role === 'admin' ? (
+                    <img src={adminAvatar} alt={currentUser.displayName} className="w-full h-full object-cover" />
                   ) : (
-                    <span>CW</span>
+                    <span>{userInitials}</span>
                   )}
-                </div>
+                </button>
               </div>
             </div>
 
-            {/* Tier 2: Full-width White Search Bar with ⌘K badge */}
+            {/* Tier 2: Full-width Search Bar */}
             <div className="relative">
-              <div className="flex items-center gap-2.5 bg-white rounded-xl border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(6,78,59,0.05)] px-3.5 py-2.5 focus-within:border-[#15803D] focus-within:ring-2 focus-within:ring-emerald-500/10 transition-all">
+              <div className="flex items-center gap-2.5 liquid-glass-bar rounded-xl px-3.5 py-2.5 focus-within:border-[#15803D] focus-within:ring-2 focus-within:ring-emerald-500/15 transition-all">
                 <Search className="w-4 h-4 text-slate-400 shrink-0" />
                 <input
                   ref={searchInputRef}
@@ -829,7 +1301,7 @@ export default function App() {
                     setGlobalSearch(e.target.value);
                     setSearchFocused(true);
                   }}
-                  placeholder="Cari dapur SPPG, relawan, penerima manfaat, sekolah..."
+                  placeholder="Cari dapur SPPG, relawan, penerima manfaat, sekolah, inventori..."
                   aria-label="Pencarian cepat lintas data"
                   className="w-full bg-transparent text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none"
                 />
@@ -843,14 +1315,14 @@ export default function App() {
                     <X className="w-3.5 h-3.5" />
                   </button>
                 ) : (
-                  <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-mono text-[11px] font-medium shrink-0">
+                  <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-white/50 dark:bg-slate-800/60 border border-white/60 dark:border-white/10 text-slate-500 font-mono text-[11px] font-medium shrink-0">
                     ⌘K
                   </kbd>
                 )}
               </div>
 
               {searchFocused && globalSearch.trim().length > 0 && (
-                <div className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white rounded-2xl border border-slate-200/85 shadow-xl overflow-hidden">
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-30 liquid-glass-popover rounded-2xl overflow-hidden">
                   {searchHits.length === 0 ? (
                     <div className="px-4 py-4 text-xs text-slate-500">
                       Tidak ditemukan hasil untuk &ldquo;{globalSearch}&rdquo;.
@@ -862,6 +1334,7 @@ export default function App() {
                           key={hit.id}
                           type="button"
                           onMouseDown={() => {
+                            if (hit.inventoriSub) setInventoriSubTab(hit.inventoriSub);
                             setActiveRoute(hit.route);
                             setGlobalSearch('');
                             setSearchFocused(false);
@@ -902,6 +1375,8 @@ export default function App() {
                   if (route === 'anggaranSppg') setKeuanganSubTab('dapur');
                   setActiveRoute(route);
                 }}
+                canEdit={canEdit}
+                canDelete={canDelete}
               />
             )}
 
@@ -924,6 +1399,8 @@ export default function App() {
                 onDeletePorsiHarian={handleDeletePorsiHarian}
                 onSaveMaintenance={handleSaveMaintenance}
                 onDeleteMaintenance={handleDeleteMaintenance}
+                canEdit={canEdit}
+                canDelete={canDelete}
               />
             )}
 
@@ -946,6 +1423,9 @@ export default function App() {
                 onCloseModal={() => setRelawanModal({ open: false, editing: null })}
                 onSaveRelawan={handleSaveRelawan}
                 onDeleteRelawan={handleDeleteRelawan}
+                onOpenPublicForm={() => setPublicRelawanMode(true)}
+                canEdit={canEdit}
+                canDelete={canDelete}
               />
             )}
 
@@ -960,7 +1440,10 @@ export default function App() {
                 onOpenEdit={(item) => setPenerimaModal({ open: true, editing: item })}
                 onCloseModal={() => setPenerimaModal({ open: false, editing: null })}
                 onSavePenerima={handleSavePenerima}
+                onImportPenerima={handleImportPenerima}
                 onDeletePenerima={handleDeletePenerima}
+                canEdit={canEdit}
+                canDelete={canDelete}
               />
             )}
 
@@ -976,6 +1459,8 @@ export default function App() {
                 onCloseModal={() => setSekolahModal({ open: false, editing: null })}
                 onSaveSekolah={handleSaveSekolah}
                 onDeleteSekolah={handleDeleteSekolah}
+                canEdit={canEdit}
+                canDelete={canDelete}
               />
             )}
 
@@ -983,8 +1468,12 @@ export default function App() {
               <AnggaranView
                 activeSubTab={keuanganSubTab}
                 onChangeSubTab={setKeuanganSubTab}
+                yayasanSubView={yayasanSubView}
+                onChangeYayasanSubView={setYayasanSubView}
                 anggaranList={db.anggaran}
                 keuanganYayasanList={db.keuanganYayasan || []}
+                dompetList={db.dompetYayasan || []}
+                inventoriYayasanList={db.inventoriYayasan || []}
                 dapurList={dapurComputed}
                 maintenanceList={db.maintenance || []}
                 modalOpen={anggaranModal.open}
@@ -996,6 +1485,36 @@ export default function App() {
                 onDeleteAnggaran={handleDeleteAnggaran}
                 onSaveKeuanganYayasan={handleSaveKeuanganYayasan}
                 onDeleteKeuanganYayasan={handleDeleteKeuanganYayasan}
+                onSaveDompet={handleSaveDompet}
+                onDeleteDompet={handleDeleteDompet}
+                onNavigateInventori={() => {
+                  setInventoriSubTab('yayasan');
+                  setActiveRoute('inventori');
+                }}
+                canEdit={canEdit}
+                canDelete={canDelete}
+              />
+            )}
+
+            {activeRoute === 'inventori' && (
+              <InventoriView
+                activeSubTab={inventoriSubTab}
+                onChangeSubTab={setInventoriSubTab}
+                inventoriYayasanList={db.inventoriYayasan || []}
+                inventoriDapurList={db.inventoriDapur || []}
+                kategoriYayasanList={db.kategoriInventoriYayasan || DEFAULT_KATEGORI_YAYASAN}
+                kategoriDapurList={db.kategoriInventoriDapur || DEFAULT_KATEGORI_DAPUR}
+                dapurList={dapurComputed}
+                onSaveInventoriYayasan={handleSaveInventoriYayasan}
+                onDeleteInventoriYayasan={handleDeleteInventoriYayasan}
+                onSaveInventoriDapur={handleSaveInventoriDapur}
+                onDeleteInventoriDapur={handleDeleteInventoriDapur}
+                onUpdateKategoriYayasan={handleUpdateKategoriYayasan}
+                onBatchAssignKategoriYayasan={handleBatchAssignKategoriYayasan}
+                onUpdateKategoriDapur={handleUpdateKategoriDapur}
+                onBatchAssignKategoriDapur={handleBatchAssignKategoriDapur}
+                canEdit={canEdit}
+                canDelete={canDelete}
               />
             )}
 
@@ -1011,6 +1530,8 @@ export default function App() {
                 onDeleteInvestor={handleDeleteInvestor}
                 onSavePeriodeSewa={handleSavePeriodeSewa}
                 onDeletePeriodeSewa={handleDeletePeriodeSewa}
+                canEdit={canEdit}
+                canDelete={canDelete}
               />
             )}
 
@@ -1028,6 +1549,7 @@ export default function App() {
                 onUploadPdf={handleUploadPdf}
                 onDeletePdf={handleDeletePdf}
                 onNotify={notify}
+                canDelete={canDelete}
               />
             )}
           </div>
@@ -1039,7 +1561,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg"
+          className="fixed bottom-5 right-5 z-50 bg-slate-900/85 dark:bg-slate-800/90 backdrop-blur-xl border border-white/15 text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_14px_32px_-8px_rgba(0,0,0,0.45)]"
         >
           {toastMsg}
         </div>
@@ -1052,6 +1574,77 @@ export default function App() {
         onReset={handleResetDatabase}
         adminAvatar={adminAvatar}
         onAvatarChange={setAdminAvatar}
+        themeMode={themeMode}
+        onThemeChange={(mode) => {
+          setThemeMode(mode);
+          notify(
+            mode === 'dark'
+              ? 'Tema Mode Gelap aktif'
+              : mode === 'light'
+                ? 'Tema Mode Terang aktif'
+                : 'Tema Default (Mint) aktif'
+          );
+        }}
+        currentUser={currentUser}
+        accounts={accounts}
+        pengurusList={loadPengurusYayasan()}
+        onCreatePengurusAccount={(input) => {
+          const res = createPengurusAccount(input);
+          if (res.ok) {
+            setAccounts(res.accounts);
+            notify(`Akun pengurus "${input.username}" dibuat`);
+            return { ok: true };
+          }
+          return { ok: false, error: res.error };
+        }}
+        onUpdateCredentials={(input) => {
+          const res = updateAccountCredentials(input);
+          if (res.ok) {
+            setAccounts(res.accounts);
+            if (currentUser && res.updated.id === currentUser.accountId) {
+              const nextSession: AuthSession = {
+                ...currentUser,
+                username: res.updated.username,
+                displayName: res.updated.displayName,
+              };
+              setCurrentSession(nextSession);
+              setCurrentUser(nextSession);
+            }
+            notify('Username / password berhasil diperbarui');
+            return { ok: true };
+          }
+          return { ok: false, error: res.error };
+        }}
+        onResetAdminDefault={() => {
+          const next = resetAdminToDefault();
+          setAccounts(next);
+          if (currentUser && currentUser.role === 'admin') {
+            const adminAcc = next.find((a) => a.role === 'admin');
+            if (adminAcc) {
+              const nextSession: AuthSession = {
+                ...currentUser,
+                username: adminAcc.username,
+                displayName: adminAcc.displayName,
+              };
+              setCurrentSession(nextSession);
+              setCurrentUser(nextSession);
+            }
+          }
+          notify('Akun Admin direset ke default (admin / admin123)');
+        }}
+        onToggleAccountActive={(id) => {
+          const next = toggleAccountActive(id);
+          setAccounts(next);
+          notify('Status akun pengurus diperbarui');
+        }}
+        onDeleteAccount={(id) => {
+          const next = deleteAccount(id);
+          setAccounts(next);
+          notify('Akun pengurus dihapus');
+        }}
+        onLogout={handleLogout}
+        canEdit={canEdit}
+        canDelete={canDelete}
       />
     </div>
   );

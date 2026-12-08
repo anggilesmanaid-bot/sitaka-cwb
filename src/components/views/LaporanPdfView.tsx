@@ -49,6 +49,7 @@ interface LaporanPdfViewProps {
   onUploadPdf: (record: Omit<LaporanPdf, 'ID'>) => void;
   onDeletePdf: (id: string) => void;
   onNotify: (msg: string) => void;
+  canDelete?: boolean;
 }
 
 type PreviewPageFilter = 'ALL' | '1' | '2' | '3' | '4' | '5' | '6' | '7';
@@ -80,6 +81,7 @@ export function LaporanPdfView({
   onUploadPdf,
   onDeletePdf,
   onNotify,
+  canDelete = true,
 }: LaporanPdfViewProps) {
   const confirm = useConfirm();
 
@@ -1929,24 +1931,26 @@ export function LaporanPdfView({
                           </a>
                         </>
                       )}
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const ok = await confirm({
-                            title: 'Hapus Laporan PDF',
-                            message: `Hapus laporan PDF "${item.Judul_Laporan}"?`,
-                            confirmLabel: 'Hapus',
-                          });
-                          if (ok) {
-                            onDeletePdf(item.ID);
-                          }
-                        }}
-                        title={`Hapus ${item.Judul_Laporan}`}
-                        aria-label={`Hapus ${item.Judul_Laporan}`}
-                        className="inline-flex items-center justify-center p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors align-middle"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: 'Hapus Laporan PDF',
+                              message: `Hapus laporan PDF "${item.Judul_Laporan}"?`,
+                              confirmLabel: 'Hapus',
+                            });
+                            if (ok) {
+                              onDeletePdf(item.ID);
+                            }
+                          }}
+                          title={`Hapus ${item.Judul_Laporan}`}
+                          aria-label={`Hapus ${item.Judul_Laporan}`}
+                          className="inline-flex items-center justify-center p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors align-middle"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))

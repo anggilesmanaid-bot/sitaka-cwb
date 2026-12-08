@@ -209,9 +209,15 @@ export function loadPengurusYayasan(): PengurusYayasan[] {
   return DEFAULT_PENGURUS_YAYASAN;
 }
 
-export function savePengurusYayasan(items: PengurusYayasan[]): boolean {
+export function savePengurusYayasan(
+  items: PengurusYayasan[],
+  options?: { silent?: boolean }
+): boolean {
   try {
     localStorage.setItem(PENGURUS_STORAGE_KEY, JSON.stringify(items));
+    if (!options?.silent && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sitaka-pengurus-updated'));
+    }
     return true;
   } catch {
     return false;

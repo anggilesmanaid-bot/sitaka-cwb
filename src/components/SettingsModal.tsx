@@ -57,6 +57,9 @@ interface SettingsModalProps {
   onDeleteAccount: (accountId: string) => void;
   onLogout: () => void;
   cloudBackupMeta?: CloudBackupMeta | null;
+  cloudSyncStatus?: 'idle' | 'saving' | 'saved' | 'error';
+  cloudSyncError?: string;
+  initialTab?: 'admin' | 'access' | 'theme' | 'data';
   onCloudBackup?: () => Promise<
     { ok: true; meta: CloudBackupMeta } | { ok: false; error: string }
   >;
@@ -86,6 +89,9 @@ export function SettingsModal({
   onDeleteAccount,
   onLogout,
   cloudBackupMeta = null,
+  cloudSyncStatus = 'idle',
+  cloudSyncError,
+  initialTab = 'admin',
   onCloudBackup,
   onCloudRestore,
   canEdit = true,
@@ -125,6 +131,7 @@ export function SettingsModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    setActiveTab(initialTab);
     setSelectedCredAccountId(currentUser.accountId);
     setCredUsername(currentUser.username);
     setCredDisplayName(currentUser.displayName);
@@ -134,7 +141,7 @@ export function SettingsModal({
     setCloudFeedback(null);
     setCloudActionLoading(null);
     setSavedMsg('');
-  }, [isOpen, currentUser]);
+  }, [isOpen, initialTab, currentUser]);
 
   useEffect(() => {
     const target = accounts.find((a) => a.id === selectedCredAccountId);
@@ -924,7 +931,20 @@ export function SettingsModal({
                         </strong>
                         {cloudBackupMeta?.updatedBy ? ` · oleh ${cloudBackupMeta.updatedBy}` : ''}
                       </span>
-                      <span className="font-semibold text-[#15803D]">Firestore Siap</span>
+                      <span className="font-semibold text-[#15803D]">
+                        {cloudSyncStatus === 'saving'
+                          ? 'Menyimpan ke Cloud...'
+                          : cloudSyncStatus === 'error'
+                            ? 'Sinkronisasi bermasalah'
+                            : 'Auto-backup aktif (jeda 3 dtk)'}
+                      </span>
+                    </div>
+                  )}
+
+                  {!cloudFeedback && cloudSyncStatus === 'error' && cloudSyncError && (
+                    <div className="rounded-xl p-2.5 text-xs font-medium flex items-start gap-2 border bg-rose-50/80 border-rose-200 text-rose-700">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                      <span>Auto-backup gagal: {cloudSyncError}</span>
                     </div>
                   )}
 

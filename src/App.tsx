@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, Menu, RefreshCw, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Cloud, Loader2, Lock, Menu, RefreshCw, Search, X } from 'lucide-react';
 import { LoginView } from './components/LoginView';
 import {
   loadPengurusYayasan,
@@ -9,6 +9,7 @@ import {
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
 import { useConfirm } from './components/ConfirmDialog';
+import { isFirebaseConfigured } from './firebase';
 import {
   backupToFirebase,
   CloudBackupMeta,
@@ -201,11 +202,28 @@ export default function App() {
   const [globalSearch, setGlobalSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'admin' | 'access' | 'theme' | 'data'>('admin');
   const [adminAvatar, setAdminAvatar] = useState<string>('');
   const [cloudBackupMeta, setCloudBackupMeta] = useState<CloudBackupMeta | null>(
     getCachedCloudBackupMeta
   );
+  const [cloudSyncState, setCloudSyncState] = useState<{
+    status: 'idle' | 'saving' | 'saved' | 'error';
+    error?: string;
+  }>({ status: 'idle' });
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Refs for 3-second debounced auto-backup
+  const latestDbRef = useRef<AppDatabase>(db);
+  const latestUserRef = useRef<AuthSession | null>(currentUser);
+  const isInitialDbMountRef = useRef(true);
+  const skipNextAutoBackupRef = useRef(false);
+  const autoBackupTimerRef = useRef<number | null>(null);
+  const autoBackupInFlightRef = useRef(false);
+  const autoBackupQueuedRef = useRef(false);
+
+  latestDbRef.current = db;
+  latestUserRef.current = currentUser;
 
   // Modal states
   const [dapurModal, setDapurModal] = useState<{ open: boolean; editing: DapurSppg | null }>({
@@ -246,13 +264,85 @@ export default function App() {
     saveThemeMode(themeMode);
   }, [themeMode]);
 
+  const runAutoCloudBackup = useCallback(async () => {
+    if (!isFirebaseConfigured()) return;
+    if (autoBackupInFlightRef.current) {
+      autoBackupQueuedRef.current = true;
+      return;
+    }
+
+    autoBackupInFlightRef.current = true;
+    setCloudSyncState({ status: 'saving' });
+
+    try {
+      const meta = await backupToFirebase(latestDbRef.current, {
+        updatedBy: latestUserRef.current?.displayName || 'Auto-Sync',
+        pengurus: loadPengurusYayasan(),
+      });
+      setCloudBackupMeta(meta);
+      setCloudSyncState({ status: 'saved' });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Gagal sinkronisasi otomatis ke Cloud Firestore.';
+      setCloudSyncState({ status: 'error', error: message });
+    } finally {
+      autoBackupInFlightRef.current = false;
+      if (autoBackupQueuedRef.current) {
+        autoBackupQueuedRef.current = false;
+        void runAutoCloudBackup();
+      }
+    }
+  }, []);
+
+  const scheduleAutoCloudBackup = useCallback(() => {
+    if (!isFirebaseConfigured()) return;
+    if (autoBackupTimerRef.current !== null) {
+      window.clearTimeout(autoBackupTimerRef.current);
+    }
+    setCloudSyncState({ status: 'saving' });
+    autoBackupTimerRef.current = window.setTimeout(() => {
+      autoBackupTimerRef.current = null;
+      void runAutoCloudBackup();
+    }, 3000);
+  }, [runAutoCloudBackup]);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     } catch {
       // Ignore storage quota errors
     }
-  }, [db]);
+
+    if (isInitialDbMountRef.current) {
+      isInitialDbMountRef.current = false;
+      return;
+    }
+
+    if (skipNextAutoBackupRef.current) {
+      skipNextAutoBackupRef.current = false;
+      return;
+    }
+
+    scheduleAutoCloudBackup();
+  }, [db, scheduleAutoCloudBackup]);
+
+  useEffect(() => {
+    const handlePengurusUpdated = () => {
+      scheduleAutoCloudBackup();
+    };
+    window.addEventListener('sitaka-pengurus-updated', handlePengurusUpdated);
+    return () => {
+      window.removeEventListener('sitaka-pengurus-updated', handlePengurusUpdated);
+    };
+  }, [scheduleAutoCloudBackup]);
+
+  useEffect(() => {
+    return () => {
+      if (autoBackupTimerRef.current !== null) {
+        window.clearTimeout(autoBackupTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1114,6 +1204,7 @@ export default function App() {
 
   const handleSync = () => {
     setSyncSpinning(true);
+    skipNextAutoBackupRef.current = true;
     setDb(loadDatabase());
     window.setTimeout(() => {
       setSyncSpinning(false);
@@ -1158,17 +1249,24 @@ export default function App() {
     if (currentUser?.role !== 'admin') {
       return { ok: false, error: 'Hanya akun Admin yang dapat melakukan backup ke Cloud.' };
     }
+    if (autoBackupTimerRef.current !== null) {
+      window.clearTimeout(autoBackupTimerRef.current);
+      autoBackupTimerRef.current = null;
+    }
+    setCloudSyncState({ status: 'saving' });
     try {
       const meta = await backupToFirebase(db, {
         updatedBy: currentUser.displayName,
         pengurus: loadPengurusYayasan(),
       });
       setCloudBackupMeta(meta);
+      setCloudSyncState({ status: 'saved' });
       notify('Data berhasil dibackup ke Firebase Cloud Firestore');
       return { ok: true, meta };
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Gagal menyimpan backup ke Firebase Cloud Firestore.';
+      setCloudSyncState({ status: 'error', error: message });
       notify(message);
       return { ok: false, error: message };
     }
@@ -1179,6 +1277,10 @@ export default function App() {
   > => {
     if (currentUser?.role !== 'admin') {
       return { ok: false, error: 'Hanya akun Admin yang dapat memulihkan data dari Cloud.' };
+    }
+    if (autoBackupTimerRef.current !== null) {
+      window.clearTimeout(autoBackupTimerRef.current);
+      autoBackupTimerRef.current = null;
     }
     try {
       const result = await restoreFromFirebase();
@@ -1207,10 +1309,11 @@ export default function App() {
             ? result.data.kategoriInventoriDapur
             : fallback.kategoriInventoriDapur,
       };
+      skipNextAutoBackupRef.current = true;
       setDb(normalized);
 
       if (Array.isArray(result.pengurus)) {
-        savePengurusYayasan(result.pengurus as PengurusYayasan[]);
+        savePengurusYayasan(result.pengurus as PengurusYayasan[], { silent: true });
       }
 
       const nextMeta: CloudBackupMeta | null = result.updatedAtIso
@@ -1219,12 +1322,14 @@ export default function App() {
       if (nextMeta) {
         setCloudBackupMeta(nextMeta);
       }
+      setCloudSyncState({ status: 'saved' });
 
       notify('Data berhasil dipulihkan dari Firebase Cloud Firestore');
       return { ok: true, meta: nextMeta };
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Gagal memulihkan data dari Firebase Cloud Firestore.';
+      setCloudSyncState({ status: 'error', error: message });
       notify(message);
       return { ok: false, error: message };
     }
@@ -1322,7 +1427,10 @@ export default function App() {
         onSelectInventoriSubTab={(sub) => setInventoriSubTab(sub)}
         onExportDatabase={handleExportDatabase}
         onResetDatabase={handleResetDatabase}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => {
+          setSettingsInitialTab('admin');
+          setSettingsOpen(true);
+        }}
         adminAvatar={adminAvatar}
         currentUser={currentUser}
         onLogout={handleLogout}
@@ -1359,6 +1467,64 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2.5 shrink-0">
+                {isFirebaseConfigured() && cloudSyncState.status !== 'idle' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsInitialTab('data');
+                      setSettingsOpen(true);
+                    }}
+                    title={
+                      cloudSyncState.status === 'error'
+                        ? cloudSyncState.error || 'Gagal backup ke Cloud'
+                        : cloudSyncState.status === 'saving'
+                          ? 'Menyimpan perubahan ke Cloud Firestore...'
+                          : 'Data tersimpan otomatis di Cloud Firestore'
+                    }
+                    className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl liquid-glass-bar text-[11px] font-medium transition-colors whitespace-nowrap ${
+                      cloudSyncState.status === 'error'
+                        ? 'text-rose-600 border-rose-200/80'
+                        : cloudSyncState.status === 'saved'
+                          ? 'text-[#15803D]'
+                          : 'text-slate-600'
+                    }`}
+                  >
+                    {cloudSyncState.status === 'saving' && (
+                      <>
+                        <Loader2 className="w-3 h-3 animate-spin text-[#15803D]" />
+                        <span>Menyimpan ke Cloud...</span>
+                      </>
+                    )}
+                    {cloudSyncState.status === 'saved' && (
+                      <>
+                        <CheckCircle2 className="w-3 h-3 text-[#15803D]" />
+                        <span>Tersimpan otomatis</span>
+                      </>
+                    )}
+                    {cloudSyncState.status === 'error' && (
+                      <>
+                        <AlertCircle className="w-3 h-3 text-rose-600" />
+                        <span>Gagal backup Cloud</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {!isFirebaseConfigured() && currentUser.role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsInitialTab('data');
+                      setSettingsOpen(true);
+                    }}
+                    title="Konfigurasi Firebase Cloud Firestore di .env atau Vercel untuk auto-backup"
+                    className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl liquid-glass-bar text-[11px] font-medium text-slate-500 hover:text-[#15803D] transition-colors whitespace-nowrap"
+                  >
+                    <Cloud className="w-3 h-3" />
+                    <span>Cloud belum diatur</span>
+                  </button>
+                )}
+
                 {currentUser.role === 'pengurus' && (
                   <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
                     <Lock className="w-3 h-3" />
@@ -1379,7 +1545,10 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => setSettingsOpen(true)}
+                  onClick={() => {
+                    setSettingsInitialTab('admin');
+                    setSettingsOpen(true);
+                  }}
                   title={`${currentUser.displayName} · Pengaturan`}
                   className="hidden sm:flex w-10 h-10 rounded-xl overflow-hidden bg-gradient-to-br from-[#15803D] to-emerald-400 text-white text-xs font-bold items-center justify-center shadow-xs border-2 border-white"
                 >
@@ -1749,6 +1918,9 @@ export default function App() {
         }}
         onLogout={handleLogout}
         cloudBackupMeta={cloudBackupMeta}
+        cloudSyncStatus={cloudSyncState.status}
+        cloudSyncError={cloudSyncState.error}
+        initialTab={settingsInitialTab}
         onCloudBackup={handleCloudBackup}
         onCloudRestore={handleCloudRestore}
         canEdit={canEdit}

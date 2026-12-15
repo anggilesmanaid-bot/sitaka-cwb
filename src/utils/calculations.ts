@@ -5,6 +5,7 @@ import {
   AppDatabase,
   DapurComputed,
   InvestorComputed,
+  PenerimaManfaat,
   PorsiHarian,
   SekolahPosyandu,
 } from '../types/cahayaGizi';
@@ -34,15 +35,73 @@ export function getTotalPorsiDapur(
     .reduce((sum, p) => sum + (Number(p.Porsi_Tersalurkan) || 0), 0);
 }
 
+export function getSekolahPorsiCounts(
+  sekolahList: SekolahPosyandu[],
+  penerimaList: PenerimaManfaat[],
+  namaDapur?: string
+): { porsiKecil: number; porsiBesar: number; totalPenerima: number } {
+  const activeSchools = sekolahList.filter(
+    (s) => s.Status !== 'Non-Aktif' && (!namaDapur || s.Dapur_SPPG === namaDapur)
+  );
+  const activePm = penerimaList.filter(
+    (p) => p.Status !== 'Non-Aktif' && (!namaDapur || p.Dapur_SPPG === namaDapur)
+  );
+
+  let porsiKecil = 0;
+  let porsiBesar = 0;
+  const coveredSchoolNames = new Set<string>();
+
+  for (const s of activeSchools) {
+    const key = s.Nama_Lembaga.trim().toLowerCase();
+    coveredSchoolNames.add(key);
+    const hasManualCounts =
+      s.Penerima_Porsi_Kecil !== undefined || s.Penerima_Porsi_Besar !== undefined;
+
+    if (hasManualCounts) {
+      porsiKecil += Math.max(0, Number(s.Penerima_Porsi_Kecil) || 0);
+      porsiBesar += Math.max(0, Number(s.Penerima_Porsi_Besar) || 0);
+    } else {
+      const linkedPm = activePm.filter(
+        (p) => p.Sekolah_Posyandu.trim().toLowerCase() === key
+      );
+      for (const pm of linkedPm) {
+        if (/tk|paud|balita/i.test(pm.Kategori || '')) {
+          porsiKecil += 1;
+        } else {
+          porsiBesar += 1;
+        }
+      }
+    }
+  }
+
+  for (const pm of activePm) {
+    const schoolKey = (pm.Sekolah_Posyandu || '').trim().toLowerCase();
+    if (!coveredSchoolNames.has(schoolKey)) {
+      if (/tk|paud|balita/i.test(pm.Kategori || '')) {
+        porsiKecil += 1;
+      } else {
+        porsiBesar += 1;
+      }
+    }
+  }
+
+  return {
+    porsiKecil,
+    porsiBesar,
+    totalPenerima: porsiKecil + porsiBesar,
+  };
+}
+
 export function computeDapurRingkasan(db: AppDatabase): DapurComputed[] {
   const porsiList = db.porsiHarian || [];
 
   return db.dapur.map((d) => {
     const namaDapur = d.Nama_Dapur;
-    const penerimaDapur = db.penerima.filter(
-      (p) => p.Dapur_SPPG === namaDapur && p.Status !== 'Non-Aktif'
+    const { totalPenerima: jumlahPenerima } = getSekolahPorsiCounts(
+      db.sekolahPosyandu,
+      db.penerima,
+      namaDapur
     );
-    const jumlahPenerima = penerimaDapur.length;
     const totalPorsi = getTotalPorsiDapur(porsiList, namaDapur);
     const tarifSewa = Number(d.Tarif_Sewa_Per_Penerima) || TARIF_SEWA_PER_PORSI;
     const pendapatanSewaYayasan = totalPorsi * tarifSewa;

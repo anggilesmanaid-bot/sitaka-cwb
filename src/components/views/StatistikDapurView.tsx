@@ -1,17 +1,25 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
-import { DapurComputed, PenerimaManfaat, RelawanSdm } from '../../types/cahayaGizi';
+import {
+  DapurComputed,
+  PenerimaManfaat,
+  RelawanSdm,
+  SekolahPosyandu,
+} from '../../types/cahayaGizi';
+import { getSekolahPorsiCounts } from '../../utils/calculations';
 
 interface StatistikDapurViewProps {
   dapurList: DapurComputed[];
   relawanList: RelawanSdm[];
   penerimaList: PenerimaManfaat[];
+  sekolahList?: SekolahPosyandu[];
 }
 
 export function StatistikDapurView({
   dapurList,
   relawanList,
   penerimaList,
+  sekolahList = [],
 }: StatistikDapurViewProps) {
   const [selectedDapur, setSelectedDapur] = useState('ALL');
 
@@ -29,10 +37,14 @@ export function StatistikDapurView({
     () => relawanList.filter((r) => dapurNames.has(r.Dapur_SPPG) && r.Status_Aktif !== 'Non-Aktif'),
     [relawanList, dapurNames]
   );
-  const pms = useMemo(
-    () => penerimaList.filter((p) => dapurNames.has(p.Dapur_SPPG) && p.Status !== 'Non-Aktif'),
-    [penerimaList, dapurNames]
-  );
+
+  const pmsCount = useMemo(() => {
+    return filteredDapurs.reduce(
+      (sum, d) =>
+        sum + getSekolahPorsiCounts(sekolahList, penerimaList, d.Nama_Dapur).totalPenerima,
+      0
+    );
+  }, [filteredDapurs, sekolahList, penerimaList]);
 
   const kepala = sdms.find((r) => r.Peran_Struktur === 'Kepala SPPG');
   const gizi = sdms.find((r) => r.Peran_Struktur === 'Ahli Gizi');
@@ -55,7 +67,7 @@ export function StatistikDapurView({
   ];
 
   const targetPm = Math.max(1, filteredDapurs.length * 3000);
-  const pctPm = Math.min(100, Math.round((pms.length / targetPm) * 100));
+  const pctPm = Math.min(100, Math.round((pmsCount / targetPm) * 100));
   const pctRel = sdms.length > 0 ? Math.round((relawans.length / sdms.length) * 100) : 0;
 
   const sample = filteredDapurs[0];
@@ -163,7 +175,8 @@ export function StatistikDapurView({
               />
             </div>
             <p className="text-[11px] text-slate-500 mt-1.5 tabular-nums">
-              {pms.length} penerima manfaat aktif dari target kapasitas {targetPm.toLocaleString('id-ID')}
+              {pmsCount.toLocaleString('id-ID')} penerima manfaat aktif dari target kapasitas{' '}
+              {targetPm.toLocaleString('id-ID')}
             </p>
           </div>
 

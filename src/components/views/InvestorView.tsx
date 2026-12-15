@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
+  Eye,
   Pencil,
   Plus,
   Trash2,
@@ -19,6 +20,7 @@ import {
 } from '../../types/cahayaGizi';
 import { formatRupiah } from '../../utils/calculations';
 import { useConfirm } from '../ConfirmDialog';
+import { DataDetailModal } from '../DataDetailModal';
 import { DateRangeCalendarPicker } from '../DateRangeCalendarPicker';
 import { ExportMenuButton } from '../ExportMenuButton';
 
@@ -379,6 +381,10 @@ export function InvestorView({
     setStatus('Aktif');
   };
 
+  const [viewingItem, setViewingItem] = useState<(typeof investorRowsPeriode)[number] | null>(
+    null
+  );
+
   const handleOpenCreate = () => {
     resetForm();
     setModalOpen(true);
@@ -605,43 +611,50 @@ export function InvestorView({
                         {inv.Status}
                       </span>
                     </td>
-                    {(canEdit || canDelete) && (
-                      <td className="py-3 px-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          {canEdit && (
-                            <button
-                              type="button"
-                              onClick={() => handleEdit(inv)}
-                              title={`Edit ${inv.Nama}`}
-                              aria-label={`Edit ${inv.Nama}`}
-                              className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const ok = await confirm({
-                                  title: 'Hapus Mitra',
-                                  message: `Hapus mitra ${inv.Nama}?`,
-                                  confirmLabel: 'Hapus',
-                                });
-                                if (ok) {
-                                  onDeleteInvestor(inv.ID);
-                                }
-                              }}
-                              title={`Hapus ${inv.Nama}`}
-                              aria-label={`Hapus ${inv.Nama}`}
-                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
+                    <td className="py-3 px-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewingItem(inv)}
+                          title={`Lihat detail ${inv.Nama}`}
+                          aria-label={`Lihat detail ${inv.Nama}`}
+                          className="p-1.5 rounded-lg hover:bg-emerald-50 text-[#15803D] transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(inv)}
+                            title={`Edit ${inv.Nama}`}
+                            aria-label={`Edit ${inv.Nama}`}
+                            className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: 'Hapus Mitra',
+                                message: `Hapus mitra ${inv.Nama}?`,
+                                confirmLabel: 'Hapus',
+                              });
+                              if (ok) {
+                                onDeleteInvestor(inv.ID);
+                              }
+                            }}
+                            title={`Hapus ${inv.Nama}`}
+                            aria-label={`Hapus ${inv.Nama}`}
+                            className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
@@ -889,6 +902,63 @@ export function InvestorView({
           </div>
         )}
       </div>
+
+      <DataDetailModal
+        isOpen={Boolean(viewingItem)}
+        title={viewingItem?.Nama || 'Detail Mitra Dapur'}
+        subtitle={viewingItem ? `${viewingItem.Dapur_SPPG} · ${activeRangeLabel}` : undefined}
+        badge={
+          viewingItem
+            ? {
+                label: viewingItem.Status,
+                className:
+                  viewingItem.Status === 'Aktif'
+                    ? 'bg-emerald-50 text-[#15803D] border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200',
+              }
+            : undefined
+        }
+        onClose={() => setViewingItem(null)}
+        onEdit={
+          canEdit && viewingItem
+            ? () => {
+                const target = viewingItem;
+                setViewingItem(null);
+                handleEdit(target);
+              }
+            : undefined
+        }
+        fields={
+          viewingItem
+            ? [
+                { label: 'ID Mitra', value: viewingItem.ID, mono: true },
+                { label: 'NIK', value: viewingItem.NIK, mono: true },
+                { label: 'NPWP', value: viewingItem.NPWP, mono: true },
+                { label: 'No. Telepon', value: viewingItem.No_Telepon, mono: true },
+                { label: 'Email', value: viewingItem.Email },
+                { label: 'Dapur SPPG', value: viewingItem.Dapur_SPPG, highlight: 'green' },
+                {
+                  label: 'Porsi Bagi Hasil',
+                  value: `${viewingItem.Persentase_Bagian}% dari Pool Mitra (80%)`,
+                  highlight: 'amber',
+                  mono: true,
+                },
+                {
+                  label: 'Nilai Investasi',
+                  value: formatRupiah(viewingItem.Nilai_Investasi),
+                  mono: true,
+                },
+                {
+                  label: `Estimasi Bagi Hasil (${activeRangeLabel})`,
+                  value: formatRupiah(viewingItem.Bagi_Hasil_Bersih_Periode),
+                  fullWidth: true,
+                  highlight: 'green',
+                  mono: true,
+                },
+              ]
+            : []
+        }
+      />
 
       {/* Pop-up Modal Form Tambah / Edit Investor */}
       {modalOpen && (

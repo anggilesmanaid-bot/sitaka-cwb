@@ -23,6 +23,7 @@ import {
   PeriodeSewaDapur,
   PorsiHarian,
   RelawanSdm,
+  SekolahPosyandu,
 } from '../../types/cahayaGizi';
 import { formatRupiah } from '../../utils/calculations';
 import {
@@ -40,6 +41,7 @@ interface LaporanPdfViewProps {
   laporanList: LaporanPdf[];
   dapurList: DapurComputed[];
   penerimaList: PenerimaManfaat[];
+  sekolahList?: SekolahPosyandu[];
   relawanList: RelawanSdm[];
   anggaranList: AnggaranDapur[];
   investorList: InvestorComputed[];
@@ -72,6 +74,7 @@ export function LaporanPdfView({
   laporanList,
   dapurList,
   penerimaList,
+  sekolahList = [],
   relawanList,
   anggaranList,
   investorList,
@@ -220,6 +223,7 @@ export function LaporanPdfView({
         sertakanStempelTtd,
       },
       penerimaList,
+      sekolahList,
       relawanList,
       anggaranList,
       investorList,
@@ -246,6 +250,7 @@ export function LaporanPdfView({
     sertakanStempelTtd,
     matchingMaintForNarrative,
     penerimaList,
+    sekolahList,
     relawanList,
     anggaranList,
     investorList,

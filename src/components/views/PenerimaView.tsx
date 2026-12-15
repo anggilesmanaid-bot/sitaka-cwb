@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import {
   CheckCircle2,
   Download,
+  Eye,
   FileSpreadsheet,
   Pencil,
   Plus,
@@ -18,7 +19,9 @@ import {
   SekolahPosyandu,
 } from '../../types/cahayaGizi';
 import { useConfirm } from '../ConfirmDialog';
+import { DataDetailModal } from '../DataDetailModal';
 import { ExportMenuButton } from '../ExportMenuButton';
+import { WilayahIndonesiaSelects } from '../WilayahIndonesiaSelects';
 
 interface PenerimaViewProps {
   penerimaList: PenerimaManfaat[];
@@ -56,6 +59,7 @@ export function PenerimaView({
   const [filterDapur, setFilterDapur] = useState('ALL');
   const [filterGizi, setFilterGizi] = useState('ALL');
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [viewingItem, setViewingItem] = useState<PenerimaManfaat | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -168,14 +172,14 @@ export function PenerimaView({
                 <th className="py-3 px-4">Wilayah</th>
                 <th className="py-3 px-4">Status Gizi</th>
                 <th className="py-3 px-4">Status</th>
-                {(canEdit || canDelete) && <th className="py-3 px-4 text-right">Aksi</th>}
+                <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canEdit || canDelete ? 9 : 8}
+                    colSpan={9}
                     className="py-8 text-center text-xs text-slate-400"
                   >
                     Belum ada penerima manfaat yang cocok.
@@ -218,43 +222,50 @@ export function PenerimaView({
                         {p.Status}
                       </span>
                     </td>
-                    {(canEdit || canDelete) && (
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          {canEdit && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenEdit(p)}
-                              title={`Edit ${p.Nama_Penerima}`}
-                              aria-label={`Edit ${p.Nama_Penerima}`}
-                              className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const ok = await confirm({
-                                  title: 'Hapus Penerima Manfaat',
-                                  message: `Hapus ${p.Nama_Penerima}?`,
-                                  confirmLabel: 'Hapus',
-                                });
-                                if (ok) {
-                                  onDeletePenerima(p.ID);
-                                }
-                              }}
-                              title={`Hapus ${p.Nama_Penerima}`}
-                              aria-label={`Hapus ${p.Nama_Penerima}`}
-                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewingItem(p)}
+                          title={`Lihat detail ${p.Nama_Penerima}`}
+                          aria-label={`Lihat detail ${p.Nama_Penerima}`}
+                          className="p-1.5 rounded-lg hover:bg-emerald-50 text-[#15803D] transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenEdit(p)}
+                            title={`Edit ${p.Nama_Penerima}`}
+                            aria-label={`Edit ${p.Nama_Penerima}`}
+                            className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: 'Hapus Penerima Manfaat',
+                                message: `Hapus ${p.Nama_Penerima}?`,
+                                confirmLabel: 'Hapus',
+                              });
+                              if (ok) {
+                                onDeletePenerima(p.ID);
+                              }
+                            }}
+                            title={`Hapus ${p.Nama_Penerima}`}
+                            aria-label={`Hapus ${p.Nama_Penerima}`}
+                            className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
@@ -270,6 +281,46 @@ export function PenerimaView({
         dapurList={dapurList}
         onClose={onCloseModal}
         onSave={onSavePenerima}
+      />
+
+      <DataDetailModal
+        isOpen={Boolean(viewingItem)}
+        title={viewingItem?.Nama_Penerima || 'Detail Penerima Manfaat'}
+        subtitle={viewingItem ? `${viewingItem.Kategori} · ${viewingItem.Sekolah_Posyandu}` : undefined}
+        badge={
+          viewingItem
+            ? {
+                label: viewingItem.Status,
+                className:
+                  viewingItem.Status === 'Aktif'
+                    ? 'bg-emerald-50 text-[#15803D] border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200',
+              }
+            : undefined
+        }
+        onClose={() => setViewingItem(null)}
+        onEdit={
+          canEdit && viewingItem
+            ? () => {
+                const target = viewingItem;
+                setViewingItem(null);
+                onOpenEdit(target);
+              }
+            : undefined
+        }
+        fields={
+          viewingItem
+            ? [
+                { label: 'ID Penerima', value: viewingItem.ID, mono: true },
+                { label: 'NIK / NIS', value: viewingItem.NIK_NIS, mono: true },
+                { label: 'Kategori', value: viewingItem.Kategori },
+                { label: 'Status Gizi', value: viewingItem.Status_Gizi },
+                { label: 'Sekolah / Posyandu', value: viewingItem.Sekolah_Posyandu },
+                { label: 'Dapur SPPG', value: viewingItem.Dapur_SPPG, highlight: 'green' },
+                { label: 'Alamat & Wilayah', value: viewingItem.Wilayah, fullWidth: true },
+              ]
+            : []
+        }
       />
 
       <ImportPenerimaModal
@@ -637,6 +688,10 @@ function PenerimaModal({
   const [sekolah, setSekolah] = useState('');
   const [dapur, setDapur] = useState('');
   const [wilayah, setWilayah] = useState('');
+  const [provinsi, setProvinsi] = useState('');
+  const [kabupaten, setKabupaten] = useState('');
+  const [kecamatan, setKecamatan] = useState('');
+  const [kelurahan, setKelurahan] = useState('');
   const [statusGizi, setStatusGizi] = useState('Normal');
   const [status, setStatus] = useState<AktifStatus>('Aktif');
 
@@ -649,6 +704,14 @@ function PenerimaModal({
       setSekolah(item.Sekolah_Posyandu);
       setDapur(item.Dapur_SPPG);
       setWilayah(item.Wilayah);
+      const parts = (item.Wilayah || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      setKelurahan(parts[0]?.replace(/^(Kel\.|Desa)\s+/i, '') || '');
+      setKecamatan(parts[1]?.replace(/^Kec\.\s+/i, '') || '');
+      setKabupaten(parts[2] || '');
+      setProvinsi(parts[3]?.replace(/^Prov\.\s+/i, '') || '');
       setStatusGizi(item.Status_Gizi);
       setStatus(item.Status);
     } else {
@@ -658,6 +721,10 @@ function PenerimaModal({
       setSekolah('');
       setDapur(dapurList[0]?.Nama_Dapur || '');
       setWilayah('');
+      setProvinsi('');
+      setKabupaten('');
+      setKecamatan('');
+      setKelurahan('');
       setStatusGizi('Normal');
       setStatus('Aktif');
     }
@@ -667,6 +734,11 @@ function PenerimaModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const composedFromSelects = [kelurahan, kecamatan, kabupaten, provinsi]
+      .filter(Boolean)
+      .join(', ');
+    const finalWilayah = composedFromSelects || wilayah.trim();
+
     onSave({
       ID: item?.ID,
       Nama_Penerima: nama.trim(),
@@ -674,7 +746,7 @@ function PenerimaModal({
       Kategori: kategori.trim(),
       Sekolah_Posyandu: sekolah.trim(),
       Dapur_SPPG: dapur || dapurList[0]?.Nama_Dapur || '',
-      Wilayah: wilayah.trim(),
+      Wilayah: finalWilayah,
       Status_Gizi: statusGizi,
       Status: status,
     });
@@ -692,7 +764,7 @@ function PenerimaModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white/95 backdrop-blur-xl rounded-2xl max-w-xl w-full p-6 border border-white shadow-2xl">
+      <div className="bg-white/95 backdrop-blur-xl rounded-2xl max-w-2xl w-full p-6 border border-white shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <h3 className="font-display text-base font-bold text-slate-900">
             {item ? 'Edit Penerima Manfaat' : 'Tambah Penerima Manfaat'}
@@ -777,15 +849,35 @@ function PenerimaModal({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Wilayah *</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Ringkasan Wilayah
+            </label>
             <input
-              required
               value={wilayah}
               onChange={(e) => setWilayah(e.target.value)}
-              placeholder="Kelurahan / Kecamatan"
+              placeholder="Otomatis dari pilihan wilayah di bawah"
               className={inputCls}
             />
           </div>
+          <WilayahIndonesiaSelects
+            provinsi={provinsi}
+            kabupaten={kabupaten}
+            kecamatan={kecamatan}
+            kelurahan={kelurahan}
+            onChange={(next) => {
+              setProvinsi(next.provinsi);
+              setKabupaten(next.kabupaten);
+              setKecamatan(next.kecamatan);
+              setKelurahan(next.kelurahan);
+              const joined = [next.kelurahan, next.kecamatan, next.kabupaten, next.provinsi]
+                .filter(Boolean)
+                .join(', ');
+              if (joined) setWilayah(joined);
+            }}
+            inputClassName={inputCls}
+            labelClassName="block text-xs font-semibold text-slate-700 mb-1"
+            required={!item}
+          />
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Status Gizi *

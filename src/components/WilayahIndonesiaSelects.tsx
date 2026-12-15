@@ -5,6 +5,49 @@ export interface WilayahOption {
   name: string;
 }
 
+function sortWilayahByName(list: WilayahOption[]): WilayahOption[] {
+  return [...list].sort((a, b) =>
+    a.name.localeCompare(b.name, 'id', { sensitivity: 'base' })
+  );
+}
+
+const FALLBACK_PROVINCES: WilayahOption[] = sortWilayahByName([
+  { id: '11', name: 'ACEH' },
+  { id: '51', name: 'BALI' },
+  { id: '36', name: 'BANTEN' },
+  { id: '17', name: 'BENGKULU' },
+  { id: '34', name: 'DI YOGYAKARTA' },
+  { id: '31', name: 'DKI JAKARTA' },
+  { id: '75', name: 'GORONTALO' },
+  { id: '15', name: 'JAMBI' },
+  { id: '32', name: 'JAWA BARAT' },
+  { id: '33', name: 'JAWA TENGAH' },
+  { id: '35', name: 'JAWA TIMUR' },
+  { id: '61', name: 'KALIMANTAN BARAT' },
+  { id: '63', name: 'KALIMANTAN SELATAN' },
+  { id: '62', name: 'KALIMANTAN TENGAH' },
+  { id: '64', name: 'KALIMANTAN TIMUR' },
+  { id: '65', name: 'KALIMANTAN UTARA' },
+  { id: '19', name: 'KEPULAUAN BANGKA BELITUNG' },
+  { id: '21', name: 'KEPULAUAN RIAU' },
+  { id: '18', name: 'LAMPUNG' },
+  { id: '81', name: 'MALUKU' },
+  { id: '82', name: 'MALUKU UTARA' },
+  { id: '52', name: 'NUSA TENGGARA BARAT' },
+  { id: '53', name: 'NUSA TENGGARA TIMUR' },
+  { id: '94', name: 'PAPUA' },
+  { id: '91', name: 'PAPUA BARAT' },
+  { id: '14', name: 'RIAU' },
+  { id: '76', name: 'SULAWESI BARAT' },
+  { id: '73', name: 'SULAWESI SELATAN' },
+  { id: '72', name: 'SULAWESI TENGAH' },
+  { id: '74', name: 'SULAWESI TENGGARA' },
+  { id: '71', name: 'SULAWESI UTARA' },
+  { id: '13', name: 'SUMATERA BARAT' },
+  { id: '16', name: 'SUMATERA SELATAN' },
+  { id: '12', name: 'SUMATERA UTARA' },
+]);
+
 const wilayahCache = new Map<string, WilayahOption[]>();
 
 async function fetchWilayahJson(url: string): Promise<WilayahOption[]> {
@@ -13,9 +56,16 @@ async function fetchWilayahJson(url: string): Promise<WilayahOption[]> {
   const res = await fetch(url);
   if (!res.ok) throw new Error('Gagal memuat wilayah');
   const data = (await res.json()) as WilayahOption[];
-  const list = Array.isArray(data) ? data : [];
+  const list = Array.isArray(data) ? sortWilayahByName(data) : [];
   wilayahCache.set(url, list);
   return list;
+}
+
+function normalizeRegencyName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/^(kabupaten|kab\.|kota)\s+/i, '');
 }
 
 interface WilayahIndonesiaSelectsProps {
@@ -30,6 +80,7 @@ interface WilayahIndonesiaSelectsProps {
     kelurahan: string;
   }) => void;
   inputClassName?: string;
+  labelClassName?: string;
   required?: boolean;
 }
 
@@ -40,33 +91,32 @@ export function WilayahIndonesiaSelects({
   kelurahan,
   onChange,
   inputClassName = 'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-[#15803D]',
+  labelClassName = 'block text-[11px] font-semibold text-slate-600 mb-1',
   required = false,
 }: WilayahIndonesiaSelectsProps) {
-  const [provinces, setProvinces] = useState<WilayahOption[]>([]);
+  const [provinces, setProvinces] = useState<WilayahOption[]>(FALLBACK_PROVINCES);
   const [regencies, setRegencies] = useState<WilayahOption[]>([]);
   const [districts, setDistricts] = useState<WilayahOption[]>([]);
   const [villages, setVillages] = useState<WilayahOption[]>([]);
+
+  const [loadingRegencies, setLoadingRegencies] = useState(false);
+  const [loadingDistricts, setLoadingDistricts] = useState(false);
+  const [loadingVillages, setLoadingVillages] = useState(false);
 
   const [selectedProvId, setSelectedProvId] = useState('');
   const [selectedRegId, setSelectedRegId] = useState('');
   const [selectedDistId, setSelectedDistId] = useState('');
 
-  // Load all 38 provinces across Indonesia
+  // Load provinces across Indonesia (sorted A-Z by name)
   useEffect(() => {
     let active = true;
     fetchWilayahJson('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json')
       .then((list) => {
-        if (!active) return;
-        setProvinces(list);
+        if (!active || list.length === 0) return;
+        setProvinces(sortWilayahByName(list));
       })
       .catch(() => {
-        if (!active) return;
-        setProvinces([
-          { id: '31', name: 'DKI JAKARTA' },
-          { id: '32', name: 'JAWA BARAT' },
-          { id: '33', name: 'JAWA TENGAH' },
-          { id: '35', name: 'JAWA TIMUR' },
-        ]);
+        // Keep sorted FALLBACK_PROVINCES
       });
     return () => {
       active = false;
@@ -87,21 +137,26 @@ export function WilayahIndonesiaSelects({
     }
   }, [provinsi, provinces, selectedProvId]);
 
-  // Load regencies
+  // Load regencies/cities for selected province (sorted A-Z by name)
   useEffect(() => {
     if (!selectedProvId) {
       setRegencies([]);
+      setLoadingRegencies(false);
       return;
     }
     let active = true;
+    setLoadingRegencies(true);
     fetchWilayahJson(
       `https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${selectedProvId}.json`
     )
       .then((list) => {
-        if (active) setRegencies(list);
+        if (active) setRegencies(sortWilayahByName(list));
       })
       .catch(() => {
         if (active) setRegencies([]);
+      })
+      .finally(() => {
+        if (active) setLoadingRegencies(false);
       });
     return () => {
       active = false;
@@ -113,29 +168,36 @@ export function WilayahIndonesiaSelects({
       if (!kabupaten) setSelectedRegId('');
       return;
     }
-    const found = regencies.find(
-      (r) => r.name.toLowerCase() === kabupaten.trim().toLowerCase()
-    );
+    const targetExact = kabupaten.trim().toLowerCase();
+    const targetNorm = normalizeRegencyName(kabupaten);
+    const found =
+      regencies.find((r) => r.name.toLowerCase() === targetExact) ||
+      regencies.find((r) => normalizeRegencyName(r.name) === targetNorm);
     if (found && found.id !== selectedRegId) {
       setSelectedRegId(found.id);
     }
   }, [kabupaten, regencies, selectedRegId]);
 
-  // Load districts
+  // Load districts for selected regency/city (sorted A-Z by name)
   useEffect(() => {
     if (!selectedRegId) {
       setDistricts([]);
+      setLoadingDistricts(false);
       return;
     }
     let active = true;
+    setLoadingDistricts(true);
     fetchWilayahJson(
       `https://www.emsifa.com/api-wilayah-indonesia/api/districts/${selectedRegId}.json`
     )
       .then((list) => {
-        if (active) setDistricts(list);
+        if (active) setDistricts(sortWilayahByName(list));
       })
       .catch(() => {
         if (active) setDistricts([]);
+      })
+      .finally(() => {
+        if (active) setLoadingDistricts(false);
       });
     return () => {
       active = false;
@@ -155,35 +217,43 @@ export function WilayahIndonesiaSelects({
     }
   }, [kecamatan, districts, selectedDistId]);
 
-  // Load villages
+  // Load villages/kelurahan for selected district (sorted A-Z by name)
   useEffect(() => {
     if (!selectedDistId) {
       setVillages([]);
+      setLoadingVillages(false);
       return;
     }
     let active = true;
+    setLoadingVillages(true);
     fetchWilayahJson(
       `https://www.emsifa.com/api-wilayah-indonesia/api/villages/${selectedDistId}.json`
     )
       .then((list) => {
-        if (active) setVillages(list);
+        if (active) setVillages(sortWilayahByName(list));
       })
       .catch(() => {
         if (active) setVillages([]);
+      })
+      .finally(() => {
+        if (active) setLoadingVillages(false);
       });
     return () => {
       active = false;
     };
   }, [selectedDistId]);
 
+  const matchedVillage = villages.find(
+    (v) => v.name.toLowerCase() === kelurahan.trim().toLowerCase()
+  );
+  const kelurahanSelectValue = matchedVillage ? matchedVillage.name : kelurahan;
+
   return (
     <>
       <div>
-        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-          Provinsi {required ? '*' : ''}
-        </label>
+        <label className={labelClassName}>Provinsi {required ? '*' : ''}</label>
         <select
-          required={required}
+          required={required && !provinsi.trim()}
           value={selectedProvId}
           onChange={(e) => {
             const id = e.target.value;
@@ -212,11 +282,9 @@ export function WilayahIndonesiaSelects({
       </div>
 
       <div>
-        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-          Kabupaten / Kota {required ? '*' : ''}
-        </label>
+        <label className={labelClassName}>Kabupaten / Kota {required ? '*' : ''}</label>
         <select
-          required={required && Boolean(selectedProvId)}
+          required={required && Boolean(selectedProvId) && !kabupaten.trim()}
           value={selectedRegId}
           disabled={!selectedProvId}
           onChange={(e) => {
@@ -234,7 +302,11 @@ export function WilayahIndonesiaSelects({
           className={`${inputClassName} disabled:opacity-55`}
         >
           <option value="">
-            {kabupaten && !selectedRegId ? kabupaten : 'Pilih Kabupaten/Kota...'}
+            {loadingRegencies
+              ? 'Memuat Kabupaten/Kota...'
+              : kabupaten && !selectedRegId
+                ? kabupaten
+                : 'Pilih Kabupaten/Kota...'}
           </option>
           {regencies.map((r) => (
             <option key={r.id} value={r.id}>
@@ -245,11 +317,9 @@ export function WilayahIndonesiaSelects({
       </div>
 
       <div>
-        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-          Kecamatan {required ? '*' : ''}
-        </label>
+        <label className={labelClassName}>Kecamatan {required ? '*' : ''}</label>
         <select
-          required={required && Boolean(selectedRegId)}
+          required={required && Boolean(selectedRegId) && !kecamatan.trim()}
           value={selectedDistId}
           disabled={!selectedRegId}
           onChange={(e) => {
@@ -266,7 +336,11 @@ export function WilayahIndonesiaSelects({
           className={`${inputClassName} disabled:opacity-55`}
         >
           <option value="">
-            {kecamatan && !selectedDistId ? kecamatan : 'Pilih Kecamatan...'}
+            {loadingDistricts
+              ? 'Memuat Kecamatan...'
+              : kecamatan && !selectedDistId
+                ? kecamatan
+                : 'Pilih Kecamatan...'}
           </option>
           {districts.map((d) => (
             <option key={d.id} value={d.id}>
@@ -277,12 +351,10 @@ export function WilayahIndonesiaSelects({
       </div>
 
       <div>
-        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-          Desa / Kelurahan {required ? '*' : ''}
-        </label>
+        <label className={labelClassName}>Kelurahan / Desa {required ? '*' : ''}</label>
         <select
-          required={required && Boolean(selectedDistId)}
-          value={kelurahan}
+          required={required && Boolean(selectedDistId) && !kelurahan.trim()}
+          value={kelurahanSelectValue}
           disabled={!selectedDistId && !kelurahan}
           onChange={(e) =>
             onChange({
@@ -294,11 +366,10 @@ export function WilayahIndonesiaSelects({
           }
           className={`${inputClassName} disabled:opacity-55`}
         >
-          <option value="">Pilih Desa/Kelurahan...</option>
-          {kelurahan &&
-            !villages.some((v) => v.name.toLowerCase() === kelurahan.toLowerCase()) && (
-              <option value={kelurahan}>{kelurahan}</option>
-            )}
+          <option value="">
+            {loadingVillages ? 'Memuat Kelurahan/Desa...' : 'Pilih Kelurahan/Desa...'}
+          </option>
+          {kelurahan && !matchedVillage && <option value={kelurahan}>{kelurahan}</option>}
           {villages.map((v) => (
             <option key={v.id} value={v.name}>
               {v.name}

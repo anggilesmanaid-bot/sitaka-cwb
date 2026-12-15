@@ -1,5 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Cloud, Loader2, Lock, Menu, RefreshCw, Search, X } from 'lucide-react';
+import {
+  AlertCircle,
+  BarChart3,
+  Building2,
+  CheckCircle2,
+  ChefHat,
+  Cloud,
+  FileText,
+  Loader2,
+  Lock,
+  Menu,
+  RefreshCw,
+  Search,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
 import { LoginView } from './components/LoginView';
 import {
   loadPengurusYayasan,
@@ -18,11 +34,11 @@ import {
   restoreFromFirebase,
   subscribeToCloudBackup,
 } from './services/backupService';
+import { AdministrasiView } from './components/views/AdministrasiView';
 import { AnggaranView } from './components/views/AnggaranView';
 import { InventoriView } from './components/views/InventoriView';
 import { InvestorView } from './components/views/InvestorView';
 import { KelolaDapurView } from './components/views/KelolaDapurView';
-import { LaporanPdfView } from './components/views/LaporanPdfView';
 import { PenerimaView } from './components/views/PenerimaView';
 import { PublicRelawanFormPage, RelawanView } from './components/views/RelawanView';
 import { RingkasanView } from './components/views/RingkasanView';
@@ -34,6 +50,10 @@ import {
   DEFAULT_KATEGORI_YAYASAN,
 } from './data/cahayaGiziSeed';
 import {
+  AdministrasiAgenda,
+  AdministrasiDokumen,
+  AdministrasiSubTab,
+  AdministrasiSurat,
   AnggaranDapur,
   AppDatabase,
   DapurSppg,
@@ -42,6 +62,7 @@ import {
   InventoriSubTab,
   InventoriYayasan,
   InvestorDapur,
+  KelolaDapurSubTab,
   KeuanganSubTab,
   KeuanganYayasanSubView,
   LaporanPdf,
@@ -54,6 +75,7 @@ import {
   SekolahPosyandu,
   ThemeMode,
   TransaksiKeuanganYayasan,
+  UtangPengurus,
 } from './types/cahayaGizi';
 import {
   applyThemeMode,
@@ -117,6 +139,10 @@ const ROUTE_TITLES: Record<RouteId, { crumb: string; title: string }> = {
     crumb: 'Mitra',
     title: 'Mitra & Bagi Hasil Sewa Dapur',
   },
+  administrasi: {
+    crumb: 'Administrasi',
+    title: 'Administrasi Yayasan & Dapur SPPG',
+  },
   laporanPdf: {
     crumb: 'Laporan',
     title: 'Laporan Bulanan & Arsip SPPG (PDF)',
@@ -141,6 +167,7 @@ function normalizeDatabase(parsed?: Partial<AppDatabase> | null): AppDatabase {
     maintenance: parsed.maintenance || fallback.maintenance,
     keuanganYayasan: parsed.keuanganYayasan || fallback.keuanganYayasan,
     dompetYayasan: parsed.dompetYayasan || fallback.dompetYayasan,
+    utangPengurus: parsed.utangPengurus || fallback.utangPengurus,
     inventoriYayasan: parsed.inventoriYayasan || fallback.inventoriYayasan,
     inventoriDapur: parsed.inventoriDapur || fallback.inventoriDapur,
     kategoriInventoriYayasan:
@@ -151,6 +178,9 @@ function normalizeDatabase(parsed?: Partial<AppDatabase> | null): AppDatabase {
       parsed.kategoriInventoriDapur && parsed.kategoriInventoriDapur.length > 0
         ? parsed.kategoriInventoriDapur
         : fallback.kategoriInventoriDapur,
+    administrasiSurat: parsed.administrasiSurat || fallback.administrasiSurat,
+    administrasiDokumen: parsed.administrasiDokumen || fallback.administrasiDokumen,
+    administrasiAgenda: parsed.administrasiAgenda || fallback.administrasiAgenda,
   };
 }
 
@@ -190,7 +220,9 @@ interface SearchHit {
   meta: string;
   route: RouteId;
   badge: string;
+  kelolaDapurSub?: KelolaDapurSubTab;
   inventoriSub?: InventoriSubTab;
+  administrasiSub?: AdministrasiSubTab;
 }
 
 export default function App() {
@@ -201,9 +233,11 @@ export default function App() {
   const [publicRelawanMode, setPublicRelawanMode] = useState<boolean>(isPublicRelawanQuery);
 
   const [activeRoute, setActiveRoute] = useState<RouteId>('ringkasan');
+  const [kelolaDapurSubTab, setKelolaDapurSubTab] = useState<KelolaDapurSubTab>('profil');
   const [keuanganSubTab, setKeuanganSubTab] = useState<KeuanganSubTab>('yayasan');
   const [yayasanSubView, setYayasanSubView] = useState<KeuanganYayasanSubView>('beranda');
   const [inventoriSubTab, setInventoriSubTab] = useState<InventoriSubTab>('yayasan');
+  const [administrasiSubTab, setAdministrasiSubTab] = useState<AdministrasiSubTab>('surat');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [syncSpinning, setSyncSpinning] = useState(false);
@@ -502,27 +536,14 @@ export default function App() {
           id: `r-${r.ID}`,
           label: r.Nama_Lengkap,
           meta: `${r.Peran_Struktur} · ${r.Dapur_SPPG}`,
-          route: 'relawan',
+          route: 'kelolaDapur',
           badge: 'Relawan & SDM',
+          kelolaDapurSub: 'relawan',
         });
       }
     }
 
-    for (const p of db.penerima) {
-      if (
-        p.Nama_Penerima.toLowerCase().includes(q) ||
-        p.NIK_NIS.toLowerCase().includes(q) ||
-        p.Sekolah_Posyandu.toLowerCase().includes(q)
-      ) {
-        hits.push({
-          id: `p-${p.ID}`,
-          label: p.Nama_Penerima,
-          meta: `${p.Kategori} · ${p.Sekolah_Posyandu}`,
-          route: 'penerima',
-          badge: 'Penerima',
-        });
-      }
-    }
+    // Sub menu Data Penerima dibekukan sementara; fokus pencarian diarahkan ke Sekolah & Posyandu
 
     for (const s of db.sekolahPosyandu) {
       if (s.Nama_Lembaga.toLowerCase().includes(q) || s.Wilayah.toLowerCase().includes(q)) {
@@ -530,8 +551,9 @@ export default function App() {
           id: `s-${s.ID}`,
           label: s.Nama_Lembaga,
           meta: `${s.Jenis_Lembaga} · ${s.Dapur_SPPG}`,
-          route: 'sekolahPosyandu',
+          route: 'kelolaDapur',
           badge: s.Jenis_Lembaga,
+          kelolaDapurSub: 'sekolah',
         });
       }
     }
@@ -570,6 +592,57 @@ export default function App() {
           meta: `${inv.Persentase_Bagian}% · ${inv.Dapur_SPPG}`,
           route: 'investor',
           badge: 'Mitra',
+        });
+      }
+    }
+
+    for (const srt of db.administrasiSurat || []) {
+      if (
+        srt.Nomor_Surat.toLowerCase().includes(q) ||
+        srt.Perihal.toLowerCase().includes(q) ||
+        srt.Instansi_Pihak.toLowerCase().includes(q)
+      ) {
+        hits.push({
+          id: `srt-${srt.ID}`,
+          label: srt.Perihal,
+          meta: `${srt.Nomor_Surat} · ${srt.Instansi_Pihak}`,
+          route: 'administrasi',
+          badge: srt.Jenis,
+          administrasiSub: 'surat',
+        });
+      }
+    }
+
+    for (const dok of db.administrasiDokumen || []) {
+      if (
+        dok.Nomor_Dokumen.toLowerCase().includes(q) ||
+        dok.Nama_Dokumen.toLowerCase().includes(q) ||
+        dok.Instansi_Penerbit.toLowerCase().includes(q)
+      ) {
+        hits.push({
+          id: `dok-${dok.ID}`,
+          label: dok.Nama_Dokumen,
+          meta: `${dok.Nomor_Dokumen} · ${dok.Kategori}`,
+          route: 'administrasi',
+          badge: 'Legalitas',
+          administrasiSub: 'dokumen',
+        });
+      }
+    }
+
+    for (const agd of db.administrasiAgenda || []) {
+      if (
+        agd.Judul_Kegiatan.toLowerCase().includes(q) ||
+        agd.Lokasi.toLowerCase().includes(q) ||
+        agd.Pemimpin_Rapat.toLowerCase().includes(q)
+      ) {
+        hits.push({
+          id: `agd-${agd.ID}`,
+          label: agd.Judul_Kegiatan,
+          meta: `${agd.Tanggal} · ${agd.Lokasi}`,
+          route: 'administrasi',
+          badge: 'Agenda',
+          administrasiSub: 'agenda',
         });
       }
     }
@@ -954,6 +1027,44 @@ export default function App() {
     notify('Dompet Yayasan dihapus');
   };
 
+  const handleSaveUtangPengurus = (
+    record: Omit<UtangPengurus, 'ID'> & { ID?: string }
+  ) => {
+    if (record.ID && !canEdit) {
+      notify('Akses pengurus tidak dapat mengedit data');
+      return;
+    }
+    setDb((prev) => {
+      const existing = prev.utangPengurus || [];
+      if (record.ID) {
+        return {
+          ...prev,
+          utangPengurus: existing.map((u) =>
+            u.ID === record.ID ? { ...u, ...record, ID: record.ID! } : u
+          ),
+        };
+      }
+      const created: UtangPengurus = {
+        ...record,
+        ID: generateId('UTP'),
+      };
+      return { ...prev, utangPengurus: [created, ...existing] };
+    });
+    notify('Catatan Utang Pengurus tersimpan');
+  };
+
+  const handleDeleteUtangPengurus = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus data');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      utangPengurus: (prev.utangPengurus || []).filter((u) => u.ID !== id),
+    }));
+    notify('Catatan Utang Pengurus dihapus');
+  };
+
   const handleSaveInventoriYayasan = (
     record: Omit<InventoriYayasan, 'ID'> & { ID?: string }
   ) => {
@@ -1283,6 +1394,114 @@ export default function App() {
     notify('Data maintenance dapur dihapus');
   };
 
+  const handleSaveSurat = (record: Omit<AdministrasiSurat, 'ID'> & { ID?: string }) => {
+    if (!canEdit) {
+      notify('Akses pengurus tidak dapat mengubah arsip surat');
+      return;
+    }
+    setDb((prev) => {
+      const existing = prev.administrasiSurat || [];
+      if (record.ID) {
+        return {
+          ...prev,
+          administrasiSurat: existing.map((s) =>
+            s.ID === record.ID ? { ...s, ...record, ID: record.ID! } : s
+          ),
+        };
+      }
+      const created: AdministrasiSurat = {
+        ...record,
+        ID: generateId('SRT'),
+      };
+      return { ...prev, administrasiSurat: [created, ...existing] };
+    });
+    notify('Arsip surat administrasi tersimpan');
+  };
+
+  const handleDeleteSurat = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus arsip surat');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      administrasiSurat: (prev.administrasiSurat || []).filter((s) => s.ID !== id),
+    }));
+    notify('Arsip surat dihapus');
+  };
+
+  const handleSaveDokumen = (record: Omit<AdministrasiDokumen, 'ID'> & { ID?: string }) => {
+    if (!canEdit) {
+      notify('Akses pengurus tidak dapat mengubah dokumen legalitas');
+      return;
+    }
+    setDb((prev) => {
+      const existing = prev.administrasiDokumen || [];
+      if (record.ID) {
+        return {
+          ...prev,
+          administrasiDokumen: existing.map((d) =>
+            d.ID === record.ID ? { ...d, ...record, ID: record.ID! } : d
+          ),
+        };
+      }
+      const created: AdministrasiDokumen = {
+        ...record,
+        ID: generateId('DOK'),
+      };
+      return { ...prev, administrasiDokumen: [created, ...existing] };
+    });
+    notify('Dokumen legalitas & perizinan tersimpan');
+  };
+
+  const handleDeleteDokumen = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus dokumen legalitas');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      administrasiDokumen: (prev.administrasiDokumen || []).filter((d) => d.ID !== id),
+    }));
+    notify('Dokumen legalitas dihapus');
+  };
+
+  const handleSaveAgenda = (record: Omit<AdministrasiAgenda, 'ID'> & { ID?: string }) => {
+    if (!canEdit) {
+      notify('Akses pengurus tidak dapat mengubah agenda & notulensi');
+      return;
+    }
+    setDb((prev) => {
+      const existing = prev.administrasiAgenda || [];
+      if (record.ID) {
+        return {
+          ...prev,
+          administrasiAgenda: existing.map((a) =>
+            a.ID === record.ID ? { ...a, ...record, ID: record.ID! } : a
+          ),
+        };
+      }
+      const created: AdministrasiAgenda = {
+        ...record,
+        ID: generateId('AGD'),
+      };
+      return { ...prev, administrasiAgenda: [created, ...existing] };
+    });
+    notify('Agenda & notulensi rapat tersimpan');
+  };
+
+  const handleDeleteAgenda = (id: string) => {
+    if (!canDelete) {
+      notify('Akses pengurus tidak dapat menghapus agenda & notulensi');
+      return;
+    }
+    setDb((prev) => ({
+      ...prev,
+      administrasiAgenda: (prev.administrasiAgenda || []).filter((a) => a.ID !== id),
+    }));
+    notify('Agenda & notulensi dihapus');
+  };
+
   const handleSync = () => {
     setSyncSpinning(true);
     const reloaded = loadDatabase();
@@ -1442,27 +1661,72 @@ export default function App() {
   }
 
   const headerMeta =
-    activeRoute === 'anggaranSppg'
-      ? keuanganSubTab === 'yayasan'
+    activeRoute === 'kelolaDapur'
+      ? kelolaDapurSubTab === 'statistik'
         ? {
-            crumb: 'Keuangan · Keuangan Yayasan',
-            title: 'Keuangan Yayasan Cahaya Wirabangsa',
+            crumb: 'Kelola Dapur · Statistik Dapur',
+            title: 'Statistik & Kesiapan Dapur SPPG',
           }
-        : {
-            crumb: 'Keuangan · Keuangan Dapur SPPG',
-            title: 'Keuangan & Anggaran Dapur SPPG',
-          }
-      : activeRoute === 'inventori'
-        ? inventoriSubTab === 'yayasan'
+        : kelolaDapurSubTab === 'relawan'
           ? {
-              crumb: 'Inventori · Inventori Yayasan',
-              title: 'Inventori Aset Yayasan Cahaya Wirabangsa',
+              crumb: 'Kelola Dapur · Relawan & SDM',
+              title: 'Relawan & SDM Dapur SPPG',
             }
-          : {
-              crumb: 'Inventori · Inventori Dapur',
-              title: 'Inventori & Perlengkapan Dapur SPPG',
+          : kelolaDapurSubTab === 'penerima'
+            ? {
+                crumb: 'Kelola Dapur · Data Penerima',
+                title: 'Data Penerima Manfaat',
+              }
+            : kelolaDapurSubTab === 'sekolah'
+              ? {
+                  crumb: 'Kelola Dapur · Sekolah & Posyandu',
+                  title: 'Sekolah & Posyandu Tersinkron',
+                }
+              : {
+                  crumb: 'Kelola Dapur · Profil & Operasional',
+                  title: 'Profil & Legalitas Dapur SPPG',
+                }
+      : activeRoute === 'anggaranSppg'
+        ? keuanganSubTab === 'yayasan'
+          ? {
+              crumb: 'Keuangan · Keuangan Yayasan',
+              title: 'Keuangan Yayasan Cahaya Wirabangsa',
             }
-        : ROUTE_TITLES[activeRoute];
+          : keuanganSubTab === 'dapur'
+            ? {
+                crumb: 'Keuangan · Keuangan Dapur SPPG',
+                title: 'Keuangan & Anggaran Dapur SPPG',
+              }
+            : {
+                crumb: 'Keuangan · Laporan',
+                title: 'Laporan Bulanan & Arsip SPPG (PDF)',
+              }
+        : activeRoute === 'inventori'
+          ? inventoriSubTab === 'yayasan'
+            ? {
+                crumb: 'Inventori · Inventori Yayasan',
+                title: 'Inventori Aset Yayasan Cahaya Wirabangsa',
+              }
+            : {
+                crumb: 'Inventori · Inventori Dapur',
+                title: 'Inventori & Perlengkapan Dapur SPPG',
+              }
+          : activeRoute === 'administrasi'
+            ? administrasiSubTab === 'surat'
+              ? {
+                  crumb: 'Administrasi · Surat Menyurat',
+                  title: 'Administrasi Surat Masuk & Keluar',
+                }
+              : administrasiSubTab === 'dokumen'
+                ? {
+                    crumb: 'Administrasi · Legalitas & Dokumen',
+                    title: 'Arsip Legalitas, SK & Perizinan SPPG',
+                  }
+                : {
+                    crumb: 'Administrasi · Agenda & Notulensi',
+                    title: 'Agenda Kegiatan & Notulensi Rapat',
+                  }
+            : ROUTE_TITLES[activeRoute];
 
   const userInitials =
     currentUser.displayName
@@ -1475,16 +1739,9 @@ export default function App() {
     <div className="min-h-screen aisle-canvas text-slate-900 flex">
       <Sidebar
         activeRoute={activeRoute}
-        keuanganSubTab={keuanganSubTab}
-        inventoriSubTab={inventoriSubTab}
-        pdfCount={db.laporanPdf.length}
-        penerimaCount={db.penerima.length}
-        dapurList={dapurComputed}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onSelectRoute={(route) => setActiveRoute(route)}
-        onSelectKeuanganSubTab={(sub) => setKeuanganSubTab(sub)}
-        onSelectInventoriSubTab={(sub) => setInventoriSubTab(sub)}
         onExportDatabase={handleExportDatabase}
         onResetDatabase={handleResetDatabase}
         onOpenSettings={() => {
@@ -1643,7 +1900,7 @@ export default function App() {
                     setGlobalSearch(e.target.value);
                     setSearchFocused(true);
                   }}
-                  placeholder="Cari dapur SPPG, relawan, penerima manfaat, sekolah, inventori..."
+                  placeholder="Cari dapur SPPG, relawan, penerima manfaat, inventori, administrasi..."
                   aria-label="Pencarian cepat lintas data"
                   className="w-full bg-transparent text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none"
                 />
@@ -1676,7 +1933,9 @@ export default function App() {
                           key={hit.id}
                           type="button"
                           onMouseDown={() => {
+                            if (hit.kelolaDapurSub) setKelolaDapurSubTab(hit.kelolaDapurSub);
                             if (hit.inventoriSub) setInventoriSubTab(hit.inventoriSub);
+                            if (hit.administrasiSub) setAdministrasiSubTab(hit.administrasiSub);
                             setActiveRoute(hit.route);
                             setGlobalSearch('');
                             setSearchFocused(false);
@@ -1714,6 +1973,26 @@ export default function App() {
                 porsiHarianList={db.porsiHarian}
                 onSavePorsiHarian={handleSavePorsiHarian}
                 onNavigate={(route) => {
+                  if (route === 'statistikDapur') {
+                    setKelolaDapurSubTab('statistik');
+                    setActiveRoute('kelolaDapur');
+                    return;
+                  }
+                  if (route === 'relawan') {
+                    setKelolaDapurSubTab('relawan');
+                    setActiveRoute('kelolaDapur');
+                    return;
+                  }
+                  if (route === 'penerima' || route === 'sekolahPosyandu') {
+                    setKelolaDapurSubTab('sekolah');
+                    setActiveRoute('kelolaDapur');
+                    return;
+                  }
+                  if (route === 'laporanPdf') {
+                    setKeuanganSubTab('laporan');
+                    setActiveRoute('anggaranSppg');
+                    return;
+                  }
                   if (route === 'anggaranSppg') setKeuanganSubTab('dapur');
                   setActiveRoute(route);
                 }}
@@ -1723,87 +2002,193 @@ export default function App() {
             )}
 
             {activeRoute === 'kelolaDapur' && (
-              <KelolaDapurView
-                dapurList={dapurComputed}
-                relawanList={db.relawan}
-                sekolahList={db.sekolahPosyandu}
-                investorList={investorComputed}
-                porsiHarianList={db.porsiHarian}
-                maintenanceList={db.maintenance || []}
-                modalOpen={dapurModal.open}
-                editingDapur={dapurModal.editing}
-                onOpenCreate={() => setDapurModal({ open: true, editing: null })}
-                onOpenEdit={(d) => setDapurModal({ open: true, editing: d })}
-                onCloseModal={() => setDapurModal({ open: false, editing: null })}
-                onSaveDapur={handleSaveDapur}
-                onDeleteDapur={handleDeleteDapur}
-                onSavePorsiHarian={handleSavePorsiHarian}
-                onDeletePorsiHarian={handleDeletePorsiHarian}
-                onSaveMaintenance={handleSaveMaintenance}
-                onDeleteMaintenance={handleDeleteMaintenance}
-                canEdit={canEdit}
-                canDelete={canDelete}
-              />
-            )}
+              <div className="space-y-6">
+                {/* Sub-Menu Switcher Bar untuk Kelola Dapur */}
+                <div className="glass-panel rounded-2xl p-2 flex flex-wrap items-center justify-between gap-3">
+                  <div
+                    role="tablist"
+                    aria-label="Sub menu Kelola Dapur"
+                    className="inline-flex flex-wrap items-center gap-1.5 bg-slate-100/80 p-1 rounded-xl"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={kelolaDapurSubTab === 'profil'}
+                      onClick={() => setKelolaDapurSubTab('profil')}
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                        kelolaDapurSubTab === 'profil'
+                          ? 'bg-[#15803D] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      }`}
+                    >
+                      <ChefHat className="w-3.5 h-3.5" />
+                      <span>Profil Dapur</span>
+                    </button>
 
-            {activeRoute === 'statistikDapur' && (
-              <StatistikDapurView
-                dapurList={dapurComputed}
-                relawanList={db.relawan}
-                penerimaList={db.penerima}
-              />
-            )}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={kelolaDapurSubTab === 'statistik'}
+                      onClick={() => setKelolaDapurSubTab('statistik')}
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                        kelolaDapurSubTab === 'statistik'
+                          ? 'bg-[#15803D] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      }`}
+                    >
+                      <BarChart3 className="w-3.5 h-3.5" />
+                      <span>Statistik Dapur</span>
+                    </button>
 
-            {activeRoute === 'relawan' && (
-              <RelawanView
-                relawanList={db.relawan}
-                dapurList={dapurComputed}
-                modalOpen={relawanModal.open}
-                editingItem={relawanModal.editing}
-                onOpenCreate={() => setRelawanModal({ open: true, editing: null })}
-                onOpenEdit={(item) => setRelawanModal({ open: true, editing: item })}
-                onCloseModal={() => setRelawanModal({ open: false, editing: null })}
-                onSaveRelawan={handleSaveRelawan}
-                onDeleteRelawan={handleDeleteRelawan}
-                onOpenPublicForm={() => setPublicRelawanMode(true)}
-                canEdit={canEdit}
-                canDelete={canDelete}
-              />
-            )}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={kelolaDapurSubTab === 'relawan'}
+                      onClick={() => setKelolaDapurSubTab('relawan')}
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                        kelolaDapurSubTab === 'relawan'
+                          ? 'bg-[#15803D] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      }`}
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Relawan &amp; SDM</span>
+                    </button>
 
-            {activeRoute === 'penerima' && (
-              <PenerimaView
-                penerimaList={db.penerima}
-                sekolahList={db.sekolahPosyandu}
-                dapurList={dapurComputed}
-                modalOpen={penerimaModal.open}
-                editingItem={penerimaModal.editing}
-                onOpenCreate={() => setPenerimaModal({ open: true, editing: null })}
-                onOpenEdit={(item) => setPenerimaModal({ open: true, editing: item })}
-                onCloseModal={() => setPenerimaModal({ open: false, editing: null })}
-                onSavePenerima={handleSavePenerima}
-                onImportPenerima={handleImportPenerima}
-                onDeletePenerima={handleDeletePenerima}
-                canEdit={canEdit}
-                canDelete={canDelete}
-              />
-            )}
+                    <button
+                      type="button"
+                      role="tab"
+                      disabled
+                      aria-selected={false}
+                      aria-disabled="true"
+                      title="Sub menu Data Penerima dibekukan sementara"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap bg-slate-100/70 text-slate-400 opacity-60 cursor-not-allowed select-none"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Data Penerima</span>
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-200/80 text-slate-500">
+                        Beku
+                      </span>
+                    </button>
 
-            {activeRoute === 'sekolahPosyandu' && (
-              <SekolahPosyanduView
-                sekolahList={db.sekolahPosyandu}
-                penerimaList={db.penerima}
-                dapurList={dapurComputed}
-                modalOpen={sekolahModal.open}
-                editingItem={sekolahModal.editing}
-                onOpenCreate={() => setSekolahModal({ open: true, editing: null })}
-                onOpenEdit={(item) => setSekolahModal({ open: true, editing: item })}
-                onCloseModal={() => setSekolahModal({ open: false, editing: null })}
-                onSaveSekolah={handleSaveSekolah}
-                onDeleteSekolah={handleDeleteSekolah}
-                canEdit={canEdit}
-                canDelete={canDelete}
-              />
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={kelolaDapurSubTab === 'sekolah'}
+                      onClick={() => setKelolaDapurSubTab('sekolah')}
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                        kelolaDapurSubTab === 'sekolah'
+                          ? 'bg-[#15803D] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      }`}
+                    >
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>Sekolah &amp; Posyandu</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={kelolaDapurSubTab === 'legalitas'}
+                      onClick={() => setKelolaDapurSubTab('legalitas')}
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                        kelolaDapurSubTab === 'legalitas'
+                          ? 'bg-[#15803D] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Legalitas &amp; Dokumen</span>
+                    </button>
+                  </div>
+                </div>
+
+                {(kelolaDapurSubTab === 'profil' || kelolaDapurSubTab === 'legalitas') && (
+                  <KelolaDapurView
+                    kelolaDapurSubTab={kelolaDapurSubTab}
+                    dapurList={dapurComputed}
+                    relawanList={db.relawan}
+                    sekolahList={db.sekolahPosyandu}
+                    investorList={investorComputed}
+                    porsiHarianList={db.porsiHarian}
+                    maintenanceList={db.maintenance || []}
+                    modalOpen={dapurModal.open}
+                    editingDapur={dapurModal.editing}
+                    onOpenCreate={() => setDapurModal({ open: true, editing: null })}
+                    onOpenEdit={(d) => setDapurModal({ open: true, editing: d })}
+                    onCloseModal={() => setDapurModal({ open: false, editing: null })}
+                    onSaveDapur={handleSaveDapur}
+                    onDeleteDapur={handleDeleteDapur}
+                    onSavePorsiHarian={handleSavePorsiHarian}
+                    onDeletePorsiHarian={handleDeletePorsiHarian}
+                    onSaveMaintenance={handleSaveMaintenance}
+                    onDeleteMaintenance={handleDeleteMaintenance}
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                  />
+                )}
+
+                {kelolaDapurSubTab === 'statistik' && (
+                  <StatistikDapurView
+                    dapurList={dapurComputed}
+                    relawanList={db.relawan}
+                    penerimaList={db.penerima}
+                    sekolahList={db.sekolahPosyandu}
+                  />
+                )}
+
+                {kelolaDapurSubTab === 'relawan' && (
+                  <RelawanView
+                    relawanList={db.relawan}
+                    dapurList={dapurComputed}
+                    modalOpen={relawanModal.open}
+                    editingItem={relawanModal.editing}
+                    onOpenCreate={() => setRelawanModal({ open: true, editing: null })}
+                    onOpenEdit={(item) => setRelawanModal({ open: true, editing: item })}
+                    onCloseModal={() => setRelawanModal({ open: false, editing: null })}
+                    onSaveRelawan={handleSaveRelawan}
+                    onDeleteRelawan={handleDeleteRelawan}
+                    onOpenPublicForm={() => setPublicRelawanMode(true)}
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                  />
+                )}
+
+                {kelolaDapurSubTab === 'penerima' && (
+                  <PenerimaView
+                    penerimaList={db.penerima}
+                    sekolahList={db.sekolahPosyandu}
+                    dapurList={dapurComputed}
+                    modalOpen={penerimaModal.open}
+                    editingItem={penerimaModal.editing}
+                    onOpenCreate={() => setPenerimaModal({ open: true, editing: null })}
+                    onOpenEdit={(item) => setPenerimaModal({ open: true, editing: item })}
+                    onCloseModal={() => setPenerimaModal({ open: false, editing: null })}
+                    onSavePenerima={handleSavePenerima}
+                    onImportPenerima={handleImportPenerima}
+                    onDeletePenerima={handleDeletePenerima}
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                  />
+                )}
+
+                {kelolaDapurSubTab === 'sekolah' && (
+                  <SekolahPosyanduView
+                    sekolahList={db.sekolahPosyandu}
+                    penerimaList={db.penerima}
+                    dapurList={dapurComputed}
+                    modalOpen={sekolahModal.open}
+                    editingItem={sekolahModal.editing}
+                    onOpenCreate={() => setSekolahModal({ open: true, editing: null })}
+                    onOpenEdit={(item) => setSekolahModal({ open: true, editing: item })}
+                    onCloseModal={() => setSekolahModal({ open: false, editing: null })}
+                    onSaveSekolah={handleSaveSekolah}
+                    onDeleteSekolah={handleDeleteSekolah}
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                  />
+                )}
+              </div>
             )}
 
             {activeRoute === 'anggaranSppg' && (
@@ -1815,9 +2200,17 @@ export default function App() {
                 anggaranList={db.anggaran}
                 keuanganYayasanList={db.keuanganYayasan || []}
                 dompetList={db.dompetYayasan || []}
+                utangPengurusList={db.utangPengurus || []}
                 inventoriYayasanList={db.inventoriYayasan || []}
                 dapurList={dapurComputed}
                 maintenanceList={db.maintenance || []}
+                laporanList={db.laporanPdf}
+                penerimaList={db.penerima}
+                sekolahList={db.sekolahPosyandu}
+                relawanList={db.relawan}
+                investorList={investorComputed}
+                porsiHarianList={db.porsiHarian}
+                periodeSewaList={db.periodeSewa || []}
                 modalOpen={anggaranModal.open}
                 editingItem={anggaranModal.editing}
                 onOpenCreate={() => setAnggaranModal({ open: true, editing: null })}
@@ -1829,6 +2222,11 @@ export default function App() {
                 onDeleteKeuanganYayasan={handleDeleteKeuanganYayasan}
                 onSaveDompet={handleSaveDompet}
                 onDeleteDompet={handleDeleteDompet}
+                onSaveUtangPengurus={handleSaveUtangPengurus}
+                onDeleteUtangPengurus={handleDeleteUtangPengurus}
+                onUploadPdf={handleUploadPdf}
+                onDeletePdf={handleDeletePdf}
+                onNotify={notify}
                 onNavigateInventori={() => {
                   setInventoriSubTab('yayasan');
                   setActiveRoute('inventori');
@@ -1877,20 +2275,22 @@ export default function App() {
               />
             )}
 
-            {activeRoute === 'laporanPdf' && (
-              <LaporanPdfView
-                laporanList={db.laporanPdf}
+            {activeRoute === 'administrasi' && (
+              <AdministrasiView
+                activeSubTab={administrasiSubTab}
+                onChangeSubTab={setAdministrasiSubTab}
+                suratList={db.administrasiSurat || []}
+                dokumenList={db.administrasiDokumen || []}
+                agendaList={db.administrasiAgenda || []}
                 dapurList={dapurComputed}
-                penerimaList={db.penerima}
-                relawanList={db.relawan}
-                anggaranList={db.anggaran}
-                investorList={investorComputed}
-                porsiHarianList={db.porsiHarian}
-                maintenanceList={db.maintenance || []}
-                periodeSewaList={db.periodeSewa || []}
-                onUploadPdf={handleUploadPdf}
-                onDeletePdf={handleDeletePdf}
+                onSaveSurat={handleSaveSurat}
+                onDeleteSurat={handleDeleteSurat}
+                onSaveDokumen={handleSaveDokumen}
+                onDeleteDokumen={handleDeleteDokumen}
+                onSaveAgenda={handleSaveAgenda}
+                onDeleteAgenda={handleDeleteAgenda}
                 onNotify={notify}
+                canEdit={canEdit}
                 canDelete={canDelete}
               />
             )}

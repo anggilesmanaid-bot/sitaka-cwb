@@ -501,10 +501,14 @@ export function createInitialDatabase(): AppDatabase {
     maintenance: buildSeedMaintenance(),
     keuanganYayasan: buildSeedKeuanganYayasan(),
     dompetYayasan: buildSeedDompetYayasan(),
+    utangPengurus: buildSeedUtangPengurus(),
     inventoriYayasan: buildSeedInventoriYayasan(),
     inventoriDapur: buildSeedInventoriDapur(),
     kategoriInventoriYayasan: [...DEFAULT_KATEGORI_YAYASAN],
     kategoriInventoriDapur: [...DEFAULT_KATEGORI_DAPUR],
+    administrasiSurat: buildSeedAdministrasiSurat(),
+    administrasiDokumen: buildSeedAdministrasiDokumen(),
+    administrasiAgenda: buildSeedAdministrasiAgenda(),
   };
 }
 
@@ -946,4 +950,199 @@ export function buildSeedInventoriDapur() {
     },
   ];
 }
+
+export function buildSeedAdministrasiSurat() {
+  return [
+    {
+      ID: 'SRT-01',
+      Nomor_Surat: '014/YCW-SPPG/XII/2026',
+      Jenis: 'Surat Keluar' as const,
+      Tanggal: isoDateDaysAgo(2),
+      Perihal: 'Laporan Realisasi Penyaluran Gizi & Evaluasi SLHS Tahap II',
+      Instansi_Pihak: 'Badan Gizi Nasional (BGN) Regional Jawa Barat & DKI',
+      Dapur_Terkait: 'Dapur SPPG Cempaka Putih',
+      Penanggung_Jawab: 'Hj. Siti Aminah, S.Pd.',
+      Prioritas: 'Penting' as const,
+      Status: 'Selesai' as const,
+      Catatan: 'Sudah dikirim via portal resmi BGN dan ditembuskan ke Kepala SPPG.',
+    },
+    {
+      ID: 'SRT-02',
+      Nomor_Surat: 'BGN/JKT/2026/1184',
+      Jenis: 'Surat Masuk' as const,
+      Tanggal: isoDateDaysAgo(4),
+      Perihal: 'Undangan Rapat Koordinasi Standar Higiene Sanitasi & Keamanan Pangan',
+      Instansi_Pihak: 'Dinas Kesehatan & KPPG Jakarta Pusat',
+      Dapur_Terkait: 'Semua Dapur / Yayasan',
+      Penanggung_Jawab: 'R. Rizal Alam Arsyad, S.H.',
+      Prioritas: 'Segera' as const,
+      Status: 'Diproses' as const,
+      Catatan: 'Perlu konfirmasi kehadiran Ketua Yayasan dan Ahli Gizi.',
+    },
+    {
+      ID: 'SRT-03',
+      Nomor_Surat: '015/YCW-ADM/XII/2026',
+      Jenis: 'Surat Keluar' as const,
+      Tanggal: isoDateDaysAgo(1),
+      Perihal: 'Permohonan Perpanjangan Kerjasama Suplai Bahan Pangan Lokal',
+      Instansi_Pihak: 'Koperasi Tani Sejahtera Limbangan',
+      Dapur_Terkait: 'Dapur SPPG Kebayoran Lama',
+      Penanggung_Jawab: 'H. Dasep Suryana, S.E.',
+      Prioritas: 'Biasa' as const,
+      Status: 'Diarsipkan' as const,
+      Catatan: 'Lampiran draft adendum kontrak sudah disetujui bendahara.',
+    },
+  ];
+}
+
+export function buildSeedAdministrasiDokumen() {
+  return [
+    {
+      ID: 'DOK-01',
+      Nomor_Dokumen: 'AHU-0018421.AH.01.04.Tahun 2024',
+      Nama_Dokumen: 'Akta Pendirian & SK Kemenkumham Yayasan Cahaya Wirabangsa',
+      Kategori: 'Akta & Legalitas' as const,
+      Instansi_Penerbit: 'Kementerian Hukum dan HAM RI',
+      Tanggal_Terbit: '2024-03-18',
+      Tanggal_Berlaku: '2034-03-18',
+      Dapur_Terkait: 'Yayasan Pusat',
+      Penanggung_Jawab: 'R. Rizal Alam Arsyad, S.H.',
+      Status: 'Aktif' as const,
+      Catatan: 'Dokumen induk legalitas yayasan tersimpan di brankas sekretariat.',
+    },
+    {
+      ID: 'DOK-02',
+      Nomor_Dokumen: 'PKS/BGN-YCW/01/2026',
+      Nama_Dokumen: 'Perjanjian Kerja Sama Operasional SPPG Cempaka Putih',
+      Kategori: 'PKS Mitra' as const,
+      Instansi_Penerbit: 'Badan Gizi Nasional (BGN)',
+      Tanggal_Terbit: '2026-01-10',
+      Tanggal_Berlaku: '2027-01-10',
+      Dapur_Terkait: 'Dapur SPPG Cempaka Putih',
+      Penanggung_Jawab: 'Ahmad Fauzi',
+      Status: 'Segera Berakhir' as const,
+      Catatan: 'Siapkan berkas perpanjangan PKS 30 hari sebelum masa berlaku habis.',
+    },
+    {
+      ID: 'DOK-03',
+      Nomor_Dokumen: 'SLHS-3171-0452/2026',
+      Nama_Dokumen: 'Sertifikat Laik Higiene Sanitasi (SLHS) & Uji Kualitas Air',
+      Kategori: 'Perizinan BGN' as const,
+      Instansi_Penerbit: 'Dinas Kesehatan Kota Jakarta Selatan',
+      Tanggal_Terbit: '2026-02-15',
+      Tanggal_Berlaku: '2028-02-15',
+      Dapur_Terkait: 'Dapur SPPG Kebayoran Lama',
+      Penanggung_Jawab: 'Dewi Lestari',
+      Status: 'Aktif' as const,
+      Catatan: 'Inspeksi berkala 6 bulan sekali berjalan baik.',
+    },
+    {
+      ID: 'DOK-04',
+      Nomor_Dokumen: 'SK-008/YCW/X/2026',
+      Nama_Dokumen: 'SK Pengangkatan Relawan & Struktur Inti Dapur SPPG Periode 2026',
+      Kategori: 'SK Pengurus' as const,
+      Instansi_Penerbit: 'Yayasan Cahaya Wirabangsa',
+      Tanggal_Terbit: '2026-10-01',
+      Tanggal_Berlaku: '2027-10-01',
+      Dapur_Terkait: 'Semua Dapur / Yayasan',
+      Penanggung_Jawab: 'Hj. Siti Aminah, S.Pd.',
+      Status: 'Aktif' as const,
+      Catatan: 'Mencakup Kepala SPPG, Ahli Gizi, Akuntan, dan koordinator relawan.',
+    },
+  ];
+}
+
+export function buildSeedAdministrasiAgenda() {
+  return [
+    {
+      ID: 'AGD-01',
+      Tanggal: isoDateDaysAgo(3),
+      Waktu: '09:30 WIB',
+      Judul_Kegiatan: 'Rapat Evaluasi Bulanan Kinerja Dapur & Realisasi SPJ',
+      Jenis: 'Rapat Koordinasi SPPG' as const,
+      Lokasi: 'Sekretariat Yayasan Cahaya Wirabangsa / Zoom Meeting',
+      Dapur_Terkait: 'Semua Dapur / Yayasan',
+      Pemimpin_Rapat: 'R. Rizal Alam Arsyad, S.H.',
+      Peserta: 'Ketua, Sekretaris, Bendahara, Kepala SPPG Cempaka Putih & Kebayoran Lama',
+      Keputusan_Ringkas:
+        'Menyetujui jadwal kalibrasi peralatan dapur dan percepatan rekap SPJ sebelum tanggal 28 setiap bulan.',
+      Tindak_Lanjut: 'Akuntan menyusun checklist kelengkapan bukti transaksi per dapur.',
+      Status: 'Selesai' as const,
+    },
+    {
+      ID: 'AGD-02',
+      Tanggal: isoDateDaysAgo(-2),
+      Waktu: '13:00 WIB',
+      Judul_Kegiatan: 'Audit Internal Kesiapan SLHS & Sertifikasi Halal Dapur SPPG',
+      Jenis: 'Audit & Evaluasi' as const,
+      Lokasi: 'Dapur SPPG Kebayoran Lama',
+      Dapur_Terkait: 'Dapur SPPG Kebayoran Lama',
+      Pemimpin_Rapat: 'Hj. Siti Aminah, S.Pd.',
+      Peserta: 'Ahli Gizi, Chef Dapur, Tim Sanitasi & K3',
+      Keputusan_Ringkas: 'Verifikasi logbook suhu chiller, penyimpanan bahan kering, dan alur ompreng.',
+      Tindak_Lanjut: 'Melengkapi dokumen SOP pembersihan area basah sebelum kunjungan dinas.',
+      Status: 'Terjadwal' as const,
+    },
+    {
+      ID: 'AGD-03',
+      Tanggal: isoDateDaysAgo(7),
+      Waktu: '10:00 WIB',
+      Judul_Kegiatan: 'Sosialisasi Menu Gizi Seimbang Semester Genap ke Sekolah & Posyandu',
+      Jenis: 'Sosialisasi' as const,
+      Lokasi: 'Aula SDN Cempaka Putih 01',
+      Dapur_Terkait: 'Dapur SPPG Cempaka Putih',
+      Pemimpin_Rapat: 'Siti Rahmawati, S.Gz',
+      Peserta: 'Perwakilan Kepala Sekolah, Kader Posyandu, PIC Distribusi',
+      Keputusan_Ringkas: 'Penyesuaian jadwal pengantaran tahap pagi pukul 08.30 WIB untuk kelas awal.',
+      Tindak_Lanjut: 'Update daftar penerima manfaat khusus alergi makanan di aplikasi.',
+      Status: 'Selesai' as const,
+    },
+  ];
+}
+
+export function buildSeedUtangPengurus() {
+  return [
+    {
+      ID: 'UTP-01',
+      Tanggal: isoDateDaysAgo(14),
+      Nama_Pengurus: 'H. Dasep Suryana, S.E.',
+      Jabatan: 'Bendahara Yayasan',
+      Jenis: 'Utang Yayasan ke Pengurus' as const,
+      Keterangan: 'Dana talangan pengadaan perlengkapan awal Dapur SPPG Cempaka Putih',
+      Nominal: 12000000,
+      Nominal_Terbayar: 4000000,
+      Jatuh_Tempo: isoDateDaysAgo(-16),
+      Status: 'Dicicil' as const,
+      Catatan: 'Pembayaran tahap 1 telah ditransfer dari Rekening BRI Yayasan',
+    },
+    {
+      ID: 'UTP-02',
+      Tanggal: isoDateDaysAgo(8),
+      Nama_Pengurus: 'R. Rizal Alam Arsyad, S.H.',
+      Jabatan: 'Ketua Yayasan',
+      Jenis: 'Utang Yayasan ke Pengurus' as const,
+      Keterangan: 'Talangan biaya notaris & pengurusan legalitas dokumen mitra daerah',
+      Nominal: 5500000,
+      Nominal_Terbayar: 0,
+      Jatuh_Tempo: isoDateDaysAgo(-22),
+      Status: 'Belum Lunas' as const,
+      Catatan: 'Menunggu pencairan termin bagi hasil sewa bulan berjalan',
+    },
+    {
+      ID: 'UTP-03',
+      Tanggal: isoDateDaysAgo(20),
+      Nama_Pengurus: 'Hj. Siti Aminah, S.Pd.',
+      Jabatan: 'Sekretaris Yayasan',
+      Jenis: 'Pinjaman Pengurus ke Yayasan' as const,
+      Keterangan: 'Kasbon operasional perjalanan dinas koordinasi wilayah',
+      Nominal: 2500000,
+      Nominal_Terbayar: 2500000,
+      Jatuh_Tempo: isoDateDaysAgo(5),
+      Status: 'Lunas' as const,
+      Catatan: 'Telah dilunasi melalui pemotongan reimbursement SPJ perjalanan dinas',
+    },
+  ];
+}
+
+
 

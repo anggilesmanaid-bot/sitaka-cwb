@@ -8,6 +8,7 @@ interface DateRangeCalendarPickerProps {
   onChange: (from: string, to: string) => void;
   onReset?: () => void;
   isCustom?: boolean;
+  mode?: 'range' | 'single';
   ariaLabel?: string;
   buttonClassName?: string;
 }
@@ -49,6 +50,7 @@ export function DateRangeCalendarPicker({
   onChange,
   onReset,
   isCustom = false,
+  mode = 'range',
   ariaLabel = 'Pilih rentang tanggal',
   buttonClassName = 'w-full inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl liquid-glass-bar text-xs font-semibold text-slate-800 hover:border-[#15803D] transition-colors',
 }: DateRangeCalendarPickerProps) {
@@ -167,6 +169,13 @@ export function DateRangeCalendarPicker({
   };
 
   const handleDayClick = (iso: string) => {
+    if (mode === 'single') {
+      setDraftStart(iso);
+      setDraftEnd(iso);
+      onChange(iso, iso);
+      setOpen(false);
+      return;
+    }
     if (draftEnd !== null || !draftStart) {
       setDraftStart(iso);
       setDraftEnd(null);
@@ -178,6 +187,19 @@ export function DateRangeCalendarPicker({
     onChange(start, end);
   };
 
+  const handleSelectToday = () => {
+    const now = new Date();
+    const todayIso = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+    setViewYear(now.getFullYear());
+    setViewMonth(now.getMonth());
+    setDraftStart(todayIso);
+    setDraftEnd(todayIso);
+    onChange(todayIso, todayIso);
+    if (mode === 'single') {
+      setOpen(false);
+    }
+  };
+
   const handleSelectDisplayedMonth = () => {
     const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
     const mFrom = toIsoDate(viewYear, viewMonth, 1);
@@ -187,8 +209,19 @@ export function DateRangeCalendarPicker({
     onChange(mFrom, mTo);
   };
 
+  const handleCloseDone = () => {
+    if (draftEnd === null && draftStart) {
+      setDraftEnd(draftStart);
+      onChange(draftStart, draftStart);
+    }
+    setOpen(false);
+  };
+
   // Determine visual highlight range (either finalized range or live start..hover preview)
   const [visualFrom, visualTo] = useMemo(() => {
+    if (mode === 'single') {
+      return [draftStart, draftStart];
+    }
     if (draftEnd !== null) {
       return draftStart <= draftEnd ? [draftStart, draftEnd] : [draftEnd, draftStart];
     }
@@ -196,13 +229,13 @@ export function DateRangeCalendarPicker({
       return draftStart <= hoverIso ? [draftStart, hoverIso] : [hoverIso, draftStart];
     }
     return [draftStart, draftStart];
-  }, [draftStart, draftEnd, hoverIso]);
+  }, [mode, draftStart, draftEnd, hoverIso]);
 
   const displayLabel = useMemo(() => {
-    if (!from && !to) return 'Pilih Periode';
-    if (from === to) return formatDateShort(from);
+    if (!from && !to) return mode === 'single' ? 'Pilih Tanggal' : 'Pilih Periode';
+    if (mode === 'single' || from === to) return formatDateShort(from || to);
     return `${formatDateShort(from)} – ${formatDateShort(to)}`;
-  }, [from, to]);
+  }, [mode, from, to]);
 
   return (
     <div className="relative">
@@ -230,37 +263,48 @@ export function DateRangeCalendarPicker({
           <div
             ref={popoverRef}
             style={{ top: `${pos.top}px`, left: `${pos.left}px` }}
-            className="fixed z-50 w-[308px] rounded-2xl liquid-glass-popover p-3.5 space-y-3"
+            className="fixed z-[60] w-[308px] rounded-2xl liquid-glass-popover bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-white/15 shadow-2xl p-3.5 space-y-3"
           >
-            {/* Active Start -> End Readout */}
-            <div className="grid grid-cols-2 gap-2 bg-slate-50 border border-slate-200/70 rounded-xl p-2 text-[11px]">
-              <div
-                className={`px-2 py-1 rounded-lg ${
-                  draftEnd === null ? 'bg-[#ECFDF5] border border-emerald-200' : 'bg-white'
-                }`}
-              >
-                <span className="block text-[9.5px] font-semibold text-slate-400 uppercase">
-                  Dari Tanggal
+            {/* Active Selection Readout */}
+            {mode === 'single' ? (
+              <div className="bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2 flex items-center justify-between text-[11px]">
+                <span className="text-[10px] font-semibold text-slate-400 uppercase">
+                  Tanggal Dipilih
                 </span>
-                <span className="font-mono font-bold text-slate-800">
+                <span className="font-mono font-bold text-[#15803D]">
                   {draftStart ? formatDateShort(draftStart) : '-'}
                 </span>
               </div>
-              <div
-                className={`px-2 py-1 rounded-lg ${
-                  draftEnd === null
-                    ? 'bg-amber-50 border border-amber-200 text-amber-900'
-                    : 'bg-white'
-                }`}
-              >
-                <span className="block text-[9.5px] font-semibold text-slate-400 uppercase">
-                  Sampai Tanggal
-                </span>
-                <span className="font-mono font-bold text-slate-800">
-                  {draftEnd ? formatDateShort(draftEnd) : 'Klik tgl akhir...'}
-                </span>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 border border-slate-200/70 rounded-xl p-2 text-[11px]">
+                <div
+                  className={`px-2 py-1 rounded-lg ${
+                    draftEnd === null ? 'bg-[#ECFDF5] border border-emerald-200' : 'bg-white'
+                  }`}
+                >
+                  <span className="block text-[9.5px] font-semibold text-slate-400 uppercase">
+                    Dari Tanggal
+                  </span>
+                  <span className="font-mono font-bold text-slate-800">
+                    {draftStart ? formatDateShort(draftStart) : '-'}
+                  </span>
+                </div>
+                <div
+                  className={`px-2 py-1 rounded-lg ${
+                    draftEnd === null
+                      ? 'bg-amber-50 border border-amber-200 text-amber-900'
+                      : 'bg-white'
+                  }`}
+                >
+                  <span className="block text-[9.5px] font-semibold text-slate-400 uppercase">
+                    Sampai Tanggal
+                  </span>
+                  <span className="font-mono font-bold text-slate-800">
+                    {draftEnd ? formatDateShort(draftEnd) : 'Klik tgl akhir...'}
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Month & Year Navigation */}
             <div className="flex items-center justify-between gap-1.5">
@@ -340,12 +384,12 @@ export function DateRangeCalendarPicker({
                     type="button"
                     onClick={() => handleDayClick(iso)}
                     onMouseEnter={() => {
-                      if (draftEnd === null) setHoverIso(iso);
+                      if (mode === 'range' && draftEnd === null) setHoverIso(iso);
                     }}
                     className={`h-8 w-full text-xs font-mono tabular-nums transition-colors flex items-center justify-center ${
                       isCap
                         ? 'bg-[#15803D] text-white font-bold rounded-lg shadow-xs'
-                        : isInRange
+                        : mode === 'range' && isInRange
                           ? 'bg-[#ECFDF5] text-[#15803D] font-semibold'
                           : 'text-slate-700 hover:bg-slate-100 rounded-lg'
                     }`}
@@ -358,14 +402,23 @@ export function DateRangeCalendarPicker({
 
             {/* Footer Shortcuts */}
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={handleSelectDisplayedMonth}
-                  className="text-[11px] font-semibold text-[#15803D] hover:underline"
+                  onClick={handleSelectToday}
+                  className="text-[11px] font-semibold text-slate-600 hover:text-[#15803D] hover:underline"
                 >
-                  1 Bulan Penuh
+                  Hari Ini
                 </button>
+                {mode === 'range' && (
+                  <button
+                    type="button"
+                    onClick={handleSelectDisplayedMonth}
+                    className="text-[11px] font-semibold text-[#15803D] hover:underline"
+                  >
+                    1 Bulan Penuh
+                  </button>
+                )}
                 {onReset && isCustom && (
                   <button
                     type="button"
@@ -382,7 +435,7 @@ export function DateRangeCalendarPicker({
 
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={handleCloseDone}
                 className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition-colors"
               >
                 Selesai

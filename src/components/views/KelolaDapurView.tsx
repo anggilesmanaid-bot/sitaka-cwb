@@ -3,6 +3,7 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
+  Eye,
   FileText,
   Image as ImageIcon,
   MapPin,
@@ -20,6 +21,7 @@ import {
   DapurSppg,
   DapurStatus,
   InvestorComputed,
+  KelolaDapurSubTab,
   KategoriMaintenance,
   MaintenanceDapur,
   PorsiHarian,
@@ -28,10 +30,13 @@ import {
   StatusMaintenance,
 } from '../../types/cahayaGizi';
 import { formatRupiah } from '../../utils/calculations';
+import { WilayahIndonesiaSelects } from '../WilayahIndonesiaSelects';
 import { useConfirm } from '../ConfirmDialog';
+import { DataDetailModal } from '../DataDetailModal';
 import { ExportMenuButton } from '../ExportMenuButton';
 
 interface KelolaDapurViewProps {
+  kelolaDapurSubTab?: KelolaDapurSubTab;
   dapurList: DapurComputed[];
   relawanList: RelawanSdm[];
   sekolahList: SekolahPosyandu[];
@@ -54,6 +59,7 @@ interface KelolaDapurViewProps {
 }
 
 export function KelolaDapurView({
+  kelolaDapurSubTab = 'profil',
   dapurList,
   relawanList,
   sekolahList,
@@ -76,6 +82,7 @@ export function KelolaDapurView({
 }: KelolaDapurViewProps) {
   const confirm = useConfirm();
   const [selectedId, setSelectedId] = useState<string>(dapurList[0]?.ID || '');
+  const [viewingDapur, setViewingDapur] = useState<DapurComputed | null>(null);
   const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string; name?: string } | null>(
     null
   );
@@ -144,6 +151,117 @@ export function KelolaDapurView({
             Tambah Dapur Pertama
           </button>
         </div>
+      ) : kelolaDapurSubTab === 'legalitas' ? (
+        <div className="glass-panel rounded-2xl p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <h3 className="font-display font-bold text-slate-900 text-base">
+                Legalitas &amp; Dokumen Resmi · {selected.Nama_Dapur}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Sertifikasi, Perjanjian Kerja Sama (PKS), SLHS, Halal, dan dokumen perizinan dapur SPPG
+              </p>
+            </div>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => onOpenEdit(selected)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ECFDF5] hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold text-[#15803D] transition-colors"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Kelola / Unggah Dokumen</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              {
+                title: 'Perjanjian Kerja Sama (PKS)',
+                no: `PKS/${selected.Kode_SPPG}/2026`,
+                desc: 'Surat perjanjian kerja sama operasional dapur dengan yayasan & mitra terkait.',
+                hasFile: Boolean(selected.PKS_Url),
+                fileName: selected.PKS_File_Name,
+                url: selected.PKS_Url,
+              },
+              {
+                title: 'Sertifikat Laik Higiene (SLHS)',
+                no: 'SLHS-DINKES/2026/089',
+                desc: 'Sertifikasi kelaikan higiene sanitasi pengelolaan makanan dan minuman.',
+                hasFile: Boolean(selected.SLHS_Url),
+                fileName: selected.SLHS_File_Name,
+                url: selected.SLHS_Url,
+              },
+              {
+                title: 'Sertifikat Halal Dapur',
+                no: 'ID3211000982731',
+                desc: 'Sertifikasi halal jaminan produk halal dari BPJPH / MUI.',
+                hasFile: Boolean(selected.Halal_Url),
+                fileName: selected.Halal_File_Name,
+                url: selected.Halal_Url,
+              },
+              {
+                title: 'Proposal & Anggaran Dapur',
+                no: `PROP-${selected.Kode_SPPG}`,
+                desc: 'Dokumen proposal perencanaan menu, kapasitas gizi, dan anggaran dapur.',
+                hasFile: Boolean(selected.Proposal_Url),
+                fileName: selected.Proposal_File_Name,
+                url: selected.Proposal_Url,
+              },
+              {
+                title: 'Sertifikat Kompetensi Chef / Juru Masak',
+                no: 'SK-CHEF/2026/01',
+                desc: 'Sertifikat pelatihan tata boga & standar gizi chef penanggung jawab.',
+                hasFile: Boolean(selected.Chef_Url),
+                fileName: selected.Chef_File_Name,
+                url: selected.Chef_Url,
+              },
+            ].map((doc, idx) => (
+              <div key={idx} className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-3 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      {doc.no}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                        doc.hasFile
+                          ? 'bg-emerald-50 text-[#15803D] border border-emerald-200'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      }`}
+                    >
+                      {doc.hasFile ? '✓ Terunggah' : 'Belum Ada File'}
+                    </span>
+                  </div>
+                  <h4 className="font-display font-bold text-slate-900 text-sm">
+                    {doc.title}
+                  </h4>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    {doc.desc}
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400 font-mono truncate max-w-[140px]">
+                    {doc.fileName || 'Tidak ada file scan'}
+                  </span>
+                  {doc.url ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDoc({ label: doc.title, url: doc.url!, name: doc.fileName })}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#15803D] text-xs font-semibold transition-colors"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Lihat Dokumen</span>
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-slate-400 italic">Belum diunggah</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       ) : (
         <div className="glass-panel rounded-2xl p-6 space-y-6">
           <div className="flex flex-col md:flex-row gap-6 items-stretch">
@@ -197,6 +315,15 @@ export function KelolaDapurView({
 
                 <div className="flex flex-col items-start md:items-end gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setViewingDapur(selected)}
+                      title={`Lihat Detail ${selected.Nama_Dapur}`}
+                      aria-label={`Lihat Detail ${selected.Nama_Dapur}`}
+                      className="p-2 rounded-xl hover:bg-emerald-50 text-[#15803D] transition-colors"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
                     {canEdit && (
                       <button
                         type="button"
@@ -276,6 +403,12 @@ export function KelolaDapurView({
                 Penanggung Jawab Utama Dapur
               </h3>
               <dl className="space-y-1.5 text-[13.5px]">
+                <div className="flex justify-between gap-4 py-1 border-b border-slate-100">
+                  <dt className="text-slate-500">PIC</dt>
+                  <dd className="font-semibold text-slate-900 text-right">
+                    {selected.PIC || '-'}
+                  </dd>
+                </div>
                 <div className="flex justify-between gap-4 py-1 border-b border-slate-100">
                   <dt className="text-slate-500">Kepala SPPG</dt>
                   <dd className="font-semibold text-slate-900 text-right">
@@ -464,6 +597,93 @@ export function KelolaDapurView({
         onSave={onSaveDapur}
       />
 
+      {/* Modal Detail Profil Dapur */}
+      <DataDetailModal
+        isOpen={Boolean(viewingDapur)}
+        title={viewingDapur?.Nama_Dapur || 'Detail Dapur SPPG'}
+        subtitle={
+          viewingDapur ? `${viewingDapur.Kode_SPPG} · ${viewingDapur.Nama_Yayasan}` : undefined
+        }
+        badge={
+          viewingDapur
+            ? {
+                label: viewingDapur.Status,
+                className:
+                  viewingDapur.Status === 'Beroperasi'
+                    ? 'bg-emerald-50 text-[#15803D] border-emerald-200'
+                    : viewingDapur.Status === 'Verifikasi BGN'
+                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200',
+              }
+            : undefined
+        }
+        onClose={() => setViewingDapur(null)}
+        onEdit={
+          canEdit && viewingDapur
+            ? () => {
+                const target = viewingDapur;
+                setViewingDapur(null);
+                onOpenEdit(target);
+              }
+            : undefined
+        }
+        fields={
+          viewingDapur
+            ? [
+                {
+                  label: 'Alamat & Wilayah',
+                  value: `${viewingDapur.Alamat_Lengkap}, ${viewingDapur.Kelurahan}, ${viewingDapur.Kecamatan}, ${viewingDapur.Kabupaten}, ${viewingDapur.Provinsi}`,
+                  fullWidth: true,
+                },
+                { label: 'Titik Koordinat', value: viewingDapur.Koordinat, mono: true },
+                { label: 'Kepemilikan Bangunan', value: viewingDapur.Status_Kepemilikan_Bangunan },
+                { label: 'Kepala SPPG', value: viewingDapur.Kepala_SPPG },
+                { label: 'Ahli Gizi', value: viewingDapur.Ahli_Gizi },
+                { label: 'Akuntan', value: viewingDapur.Akuntan },
+                { label: 'Asisten Lapangan', value: viewingDapur.Asisten_Lapangan },
+                { label: 'Admin Dapur', value: viewingDapur.Admin_Dapur },
+                { label: 'Chef Dapur', value: viewingDapur.Chef_Dapur },
+                { label: 'Sertifikasi BGN', value: viewingDapur.Sertifikasi_BGN },
+                { label: 'Status Laik Higiene', value: viewingDapur.Status_Laik_Higiene },
+                { label: 'Legalitas Mitra', value: viewingDapur.Legalitas_Mitra, fullWidth: true },
+                {
+                  label: 'Penerima Manfaat',
+                  value: `${viewingDapur.Jumlah_Penerima.toLocaleString('id-ID')} orang (${viewingDapur.Jumlah_Kelompok} lembaga)`,
+                  highlight: 'green',
+                  mono: true,
+                },
+                {
+                  label: 'Total Porsi Tersalurkan',
+                  value: `${viewingDapur.Total_Porsi.toLocaleString('id-ID')} porsi`,
+                  highlight: 'green',
+                  mono: true,
+                },
+                {
+                  label: 'Tarif Sewa / Porsi',
+                  value: formatRupiah(viewingDapur.Tarif_Sewa_Per_Penerima),
+                  mono: true,
+                },
+                {
+                  label: 'Anggaran Bahan Baku',
+                  value: formatRupiah(viewingDapur.Anggaran_Bahan_Baku),
+                  mono: true,
+                },
+                {
+                  label: 'Operasional Total',
+                  value: formatRupiah(viewingDapur.Total_Operasional),
+                  mono: true,
+                },
+                {
+                  label: 'Laba Bersih Sewa',
+                  value: `${formatRupiah(viewingDapur.Laba_Bersih_Sewa)} (${viewingDapur.Persen_Laba_Bersih_Sewa}%)`,
+                  highlight: 'amber',
+                  mono: true,
+                },
+              ]
+            : []
+        }
+      />
+
       {/* In-App Document Preview Modal */}
       {previewDoc && (
         <div
@@ -563,6 +783,7 @@ function PenerimaHarianSection({
   }, [dapurRecords, dapur.Jumlah_Penerima]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewingItem, setViewingItem] = useState<PorsiHarian | null>(null);
   const [editingId, setEditingId] = useState('');
   const [tanggal, setTanggal] = useState(getTodayIso);
   const [jumlahTerlayani, setJumlahTerlayani] = useState('');
@@ -748,43 +969,50 @@ function PenerimaHarianSection({
                           <p className="text-[11px] text-slate-400 line-clamp-1">{item.Catatan}</p>
                         )}
                       </td>
-                      {(canEdit || canDelete) && (
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            {canEdit && (
-                              <button
-                                type="button"
-                                onClick={() => handleEdit(item)}
-                                title={`Edit data tanggal ${item.Tanggal}`}
-                                aria-label={`Edit data tanggal ${item.Tanggal}`}
-                                className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {canDelete && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const ok = await confirm({
-                                    title: 'Hapus Penerima Manfaat Harian',
-                                    message: `Hapus data harian tanggal ${item.Tanggal}?`,
-                                    confirmLabel: 'Hapus',
-                                  });
-                                  if (ok) {
-                                    onDelete(item.ID);
-                                  }
-                                }}
-                                title={`Hapus data tanggal ${item.Tanggal}`}
-                                aria-label={`Hapus data tanggal ${item.Tanggal}`}
-                                className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      )}
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setViewingItem(item)}
+                            title={`Lihat detail tanggal ${item.Tanggal}`}
+                            aria-label={`Lihat detail tanggal ${item.Tanggal}`}
+                            className="p-1.5 rounded-lg hover:bg-emerald-50 text-[#15803D] transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => handleEdit(item)}
+                              title={`Edit data tanggal ${item.Tanggal}`}
+                              aria-label={`Edit data tanggal ${item.Tanggal}`}
+                              className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: 'Hapus Penerima Manfaat Harian',
+                                  message: `Hapus data harian tanggal ${item.Tanggal}?`,
+                                  confirmLabel: 'Hapus',
+                                });
+                                if (ok) {
+                                  onDelete(item.ID);
+                                }
+                              }}
+                              title={`Hapus data tanggal ${item.Tanggal}`}
+                              aria-label={`Hapus data tanggal ${item.Tanggal}`}
+                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })
@@ -793,6 +1021,54 @@ function PenerimaHarianSection({
           </table>
         </div>
       </section>
+
+      <DataDetailModal
+        isOpen={Boolean(viewingItem)}
+        title={`Data Porsi Harian · ${viewingItem ? formatReadableDate(viewingItem.Tanggal) : ''}`}
+        subtitle={viewingItem ? `${viewingItem.Dapur_SPPG} · ${viewingItem.Tanggal}` : undefined}
+        onClose={() => setViewingItem(null)}
+        onEdit={
+          canEdit && viewingItem
+            ? () => {
+                const target = viewingItem;
+                setViewingItem(null);
+                handleEdit(target);
+              }
+            : undefined
+        }
+        fields={
+          viewingItem
+            ? [
+                { label: 'Tanggal', value: formatReadableDate(viewingItem.Tanggal) },
+                { label: 'Dapur SPPG', value: viewingItem.Dapur_SPPG, highlight: 'green' },
+                {
+                  label: 'Target Porsi Harian',
+                  value: `${viewingItem.Target_Porsi.toLocaleString('id-ID')} porsi`,
+                  mono: true,
+                },
+                {
+                  label: 'Porsi Tersalurkan',
+                  value: `${viewingItem.Porsi_Tersalurkan.toLocaleString('id-ID')} porsi`,
+                  highlight: 'green',
+                  mono: true,
+                },
+                {
+                  label: 'Porsi Cadangan',
+                  value: `${viewingItem.Porsi_Cadangan.toLocaleString('id-ID')} porsi`,
+                  mono: true,
+                },
+                {
+                  label: 'Estimasi Sewa Harian',
+                  value: formatRupiah(viewingItem.Porsi_Tersalurkan * tarifSewa),
+                  highlight: 'amber',
+                  mono: true,
+                },
+                { label: 'Menu Harian', value: viewingItem.Menu_Harian, fullWidth: true },
+                { label: 'Catatan', value: viewingItem.Catatan || '-', fullWidth: true },
+              ]
+            : []
+        }
+      />
 
       {/* Pop-up Modal Form Tambah / Edit Data Penerima Manfaat Harian */}
       {isModalOpen && (
@@ -1019,6 +1295,7 @@ function MaintenanceDapurSection({
   );
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewingItem, setViewingItem] = useState<MaintenanceDapur | null>(null);
   const [editingId, setEditingId] = useState('');
   const [tanggal, setTanggal] = useState(getTodayIso);
   const [kategori, setKategori] = useState<KategoriMaintenance>('Peralatan Masak');
@@ -1209,43 +1486,50 @@ function MaintenanceDapurSection({
                         {item.Status}
                       </span>
                     </td>
-                    {(canEdit || canDelete) && (
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          {canEdit && (
-                            <button
-                              type="button"
-                              onClick={() => handleEdit(item)}
-                              title={`Edit ${item.Uraian}`}
-                              aria-label={`Edit ${item.Uraian}`}
-                              className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const ok = await confirm({
-                                  title: 'Hapus Data Maintenance',
-                                  message: `Hapus catatan maintenance "${item.Uraian}"?`,
-                                  confirmLabel: 'Hapus',
-                                });
-                                if (ok) {
-                                  onDelete(item.ID);
-                                }
-                              }}
-                              title={`Hapus ${item.Uraian}`}
-                              aria-label={`Hapus ${item.Uraian}`}
-                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewingItem(item)}
+                          title={`Lihat detail ${item.Uraian}`}
+                          aria-label={`Lihat detail ${item.Uraian}`}
+                          className="p-1.5 rounded-lg hover:bg-emerald-50 text-[#15803D] transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(item)}
+                            title={`Edit ${item.Uraian}`}
+                            aria-label={`Edit ${item.Uraian}`}
+                            className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-700 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: 'Hapus Data Maintenance',
+                                message: `Hapus catatan maintenance "${item.Uraian}"?`,
+                                confirmLabel: 'Hapus',
+                              });
+                              if (ok) {
+                                onDelete(item.ID);
+                              }
+                            }}
+                            title={`Hapus ${item.Uraian}`}
+                            aria-label={`Hapus ${item.Uraian}`}
+                            className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
@@ -1253,6 +1537,54 @@ function MaintenanceDapurSection({
           </table>
         </div>
       </section>
+
+      <DataDetailModal
+        isOpen={Boolean(viewingItem)}
+        title={viewingItem?.Uraian || 'Detail Maintenance Dapur'}
+        subtitle={viewingItem ? `${viewingItem.Kategori} · ${viewingItem.Dapur_SPPG}` : undefined}
+        badge={
+          viewingItem
+            ? {
+                label: viewingItem.Status,
+                className:
+                  viewingItem.Status === 'Selesai'
+                    ? 'bg-emerald-50 text-[#15803D] border-emerald-200'
+                    : viewingItem.Status === 'Proses'
+                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200',
+              }
+            : undefined
+        }
+        onClose={() => setViewingItem(null)}
+        onEdit={
+          canEdit && viewingItem
+            ? () => {
+                const target = viewingItem;
+                setViewingItem(null);
+                handleEdit(target);
+              }
+            : undefined
+        }
+        fields={
+          viewingItem
+            ? [
+                { label: 'Tanggal', value: formatReadableDate(viewingItem.Tanggal) },
+                { label: 'Dapur SPPG', value: viewingItem.Dapur_SPPG, highlight: 'green' },
+                { label: 'Kategori', value: viewingItem.Kategori },
+                { label: 'Teknisi / Vendor', value: viewingItem.Teknisi_Vendor },
+                {
+                  label: 'Biaya Maintenance',
+                  value: formatRupiah(viewingItem.Biaya),
+                  highlight: 'rose',
+                  mono: true,
+                },
+                { label: 'Status', value: viewingItem.Status },
+                { label: 'Uraian Pekerjaan / Pengadaan', value: viewingItem.Uraian, fullWidth: true },
+                { label: 'Catatan', value: viewingItem.Catatan || '-', fullWidth: true },
+              ]
+            : []
+        }
+      />
 
       {isModalOpen && (
         <div
@@ -1450,6 +1782,7 @@ function DapurModal({ isOpen, dapur, onClose, onSave }: DapurModalProps) {
     Nama_Dapur: '',
     Nama_Yayasan: 'Yayasan Cahaya Wirabangsa',
     Status: 'Beroperasi' as DapurStatus,
+    PIC: '',
     Kepala_SPPG: '',
     Ahli_Gizi: '',
     Akuntan: '',
@@ -1471,7 +1804,7 @@ function DapurModal({ isOpen, dapur, onClose, onSave }: DapurModalProps) {
     Chef_Url: '',
     Chef_File_Name: '',
     Status_Kepemilikan_Bangunan: 'Sewa Jangka Panjang',
-    Provinsi: 'DKI Jakarta',
+    Provinsi: '',
     Kabupaten: '',
     Kecamatan: '',
     Kelurahan: '',
@@ -1491,6 +1824,7 @@ function DapurModal({ isOpen, dapur, onClose, onSave }: DapurModalProps) {
         Nama_Dapur: dapur.Nama_Dapur,
         Nama_Yayasan: dapur.Nama_Yayasan,
         Status: dapur.Status,
+        PIC: dapur.PIC || '',
         Kepala_SPPG: dapur.Kepala_SPPG,
         Ahli_Gizi: dapur.Ahli_Gizi,
         Akuntan: dapur.Akuntan,
@@ -1529,6 +1863,7 @@ function DapurModal({ isOpen, dapur, onClose, onSave }: DapurModalProps) {
         Nama_Dapur: '',
         Nama_Yayasan: 'Yayasan Cahaya Wirabangsa',
         Status: 'Beroperasi',
+        PIC: '',
         Kepala_SPPG: '',
         Ahli_Gizi: '',
         Akuntan: '',
@@ -1550,7 +1885,7 @@ function DapurModal({ isOpen, dapur, onClose, onSave }: DapurModalProps) {
         Chef_Url: '',
         Chef_File_Name: '',
         Status_Kepemilikan_Bangunan: 'Sewa Jangka Panjang',
-        Provinsi: 'DKI Jakarta',
+        Provinsi: '',
         Kabupaten: '',
         Kecamatan: '',
         Kelurahan: '',
@@ -1713,6 +2048,15 @@ function DapurModal({ isOpen, dapur, onClose, onSave }: DapurModalProps) {
               </div>
 
               <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">PIC</label>
+                <input
+                  value={form.PIC}
+                  onChange={(e) => setForm({ ...form, PIC: e.target.value })}
+                  placeholder="Nama PIC Dapur SPPG"
+                  className={inputCls}
+                />
+              </div>
+              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Kepala SPPG *</label>
                 <input
                   required
@@ -1791,44 +2135,24 @@ function DapurModal({ isOpen, dapur, onClose, onSave }: DapurModalProps) {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Provinsi *</label>
-                <input
-                  required
-                  value={form.Provinsi}
-                  onChange={(e) => setForm({ ...form, Provinsi: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Kabupaten/Kota *
-                </label>
-                <input
-                  required
-                  value={form.Kabupaten}
-                  onChange={(e) => setForm({ ...form, Kabupaten: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Kecamatan *</label>
-                <input
-                  required
-                  value={form.Kecamatan}
-                  onChange={(e) => setForm({ ...form, Kecamatan: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Kelurahan *</label>
-                <input
-                  required
-                  value={form.Kelurahan}
-                  onChange={(e) => setForm({ ...form, Kelurahan: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
+              <WilayahIndonesiaSelects
+                provinsi={form.Provinsi}
+                kabupaten={form.Kabupaten}
+                kecamatan={form.Kecamatan}
+                kelurahan={form.Kelurahan}
+                onChange={(next) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    Provinsi: next.provinsi,
+                    Kabupaten: next.kabupaten,
+                    Kecamatan: next.kecamatan,
+                    Kelurahan: next.kelurahan,
+                  }))
+                }
+                inputClassName={inputCls}
+                labelClassName="block text-xs font-semibold text-slate-700 mb-1"
+                required
+              />
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Alamat Lengkap *

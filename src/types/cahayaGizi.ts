@@ -8,11 +8,19 @@ export type RouteId =
   | 'anggaranSppg'
   | 'inventori'
   | 'investor'
+  | 'administrasi'
   | 'laporanPdf';
 
-export type KeuanganSubTab = 'yayasan' | 'dapur';
-export type KeuanganYayasanSubView = 'beranda' | 'bukuKas' | 'dompet';
+export type KelolaDapurSubTab = 'profil' | 'statistik' | 'relawan' | 'penerima' | 'sekolah' | 'legalitas';
+export type KeuanganSubTab = 'yayasan' | 'dapur' | 'laporan';
+export type KeuanganYayasanSubView =
+  | 'beranda'
+  | 'pendapatan'
+  | 'pengeluaran'
+  | 'utangPengurus'
+  | 'laporan';
 export type InventoriSubTab = 'yayasan' | 'dapur';
+export type AdministrasiSubTab = 'surat' | 'dokumen' | 'agenda';
 export type ThemeMode = 'mint' | 'light' | 'dark';
 
 export type DapurStatus = 'Beroperasi' | 'Verifikasi BGN' | 'Non-Aktif';
@@ -78,6 +86,7 @@ export interface DapurSppg {
   Kelurahan: string;
   Alamat_Lengkap: string;
   Koordinat: string;
+  PIC?: string;
   Kepala_SPPG: string;
   Ahli_Gizi: string;
   Akuntan: string;
@@ -128,6 +137,8 @@ export interface SekolahPosyandu {
   Wilayah: string;
   Dapur_SPPG: string;
   Penanggung_Jawab: string;
+  Penerima_Porsi_Kecil?: number;
+  Penerima_Porsi_Besar?: number;
   Status: AktifStatus;
 }
 
@@ -170,6 +181,8 @@ export interface RelawanSdm {
 export interface AnggaranDapur {
   ID: string;
   Periode: string;
+  Periode_Mulai?: string;
+  Periode_Akhir?: string;
   Dapur_SPPG: string;
   Kategori_Anggaran: KategoriAnggaran;
   Uraian: string;
@@ -255,6 +268,7 @@ export interface MaintenanceDapur {
 export interface TransaksiKeuanganYayasan {
   ID: string;
   Tanggal: string;
+  Tanggal_Akhir?: string;
   Jenis: JenisTransaksiYayasan;
   Kategori: KategoriKeuanganYayasan;
   Uraian: string;
@@ -275,6 +289,23 @@ export interface DompetYayasan {
   Saldo: number;
   Catatan?: string;
   Status: AktifStatus;
+}
+
+export type JenisUtangPengurus = 'Utang Yayasan ke Pengurus' | 'Pinjaman Pengurus ke Yayasan';
+export type StatusUtangPengurus = 'Belum Lunas' | 'Dicicil' | 'Lunas';
+
+export interface UtangPengurus {
+  ID: string;
+  Tanggal: string;
+  Nama_Pengurus: string;
+  Jabatan: string;
+  Jenis: JenisUtangPengurus;
+  Keterangan: string;
+  Nominal: number;
+  Nominal_Terbayar: number;
+  Jatuh_Tempo: string;
+  Status: StatusUtangPengurus;
+  Catatan?: string;
 }
 
 export interface InventoriYayasan {
@@ -311,6 +342,80 @@ export interface InventoriDapur {
   Rekap_Kondisi?: InventoriKondisiRekap;
 }
 
+export type JenisSuratAdministrasi = 'Surat Masuk' | 'Surat Keluar';
+export type PrioritasSuratAdministrasi = 'Biasa' | 'Penting' | 'Segera';
+export type StatusSuratAdministrasi = 'Draft' | 'Diproses' | 'Selesai' | 'Diarsipkan';
+
+export interface AdministrasiSurat {
+  ID: string;
+  Nomor_Surat: string;
+  Jenis: JenisSuratAdministrasi;
+  Tanggal: string;
+  Perihal: string;
+  Instansi_Pihak: string;
+  Dapur_Terkait: string;
+  Penanggung_Jawab: string;
+  Prioritas: PrioritasSuratAdministrasi;
+  Status: StatusSuratAdministrasi;
+  Lampiran_Url?: string;
+  Lampiran_File_Name?: string;
+  Catatan?: string;
+}
+
+export type KategoriDokumenAdministrasi =
+  | 'SK Pengurus'
+  | 'PKS Mitra'
+  | 'Perizinan BGN'
+  | 'Akta & Legalitas'
+  | 'SOP & Juknis'
+  | 'Lainnya';
+
+export type StatusDokumenAdministrasi =
+  | 'Aktif'
+  | 'Segera Berakhir'
+  | 'Kedaluwarsa'
+  | 'Dalam Proses';
+
+export interface AdministrasiDokumen {
+  ID: string;
+  Nomor_Dokumen: string;
+  Nama_Dokumen: string;
+  Kategori: KategoriDokumenAdministrasi;
+  Instansi_Penerbit: string;
+  Tanggal_Terbit: string;
+  Tanggal_Berlaku: string;
+  Dapur_Terkait: string;
+  Penanggung_Jawab: string;
+  Status: StatusDokumenAdministrasi;
+  Lampiran_Url?: string;
+  Lampiran_File_Name?: string;
+  Catatan?: string;
+}
+
+export type JenisAgendaAdministrasi =
+  | 'Rapat Pengurus'
+  | 'Rapat Koordinasi SPPG'
+  | 'Audit & Evaluasi'
+  | 'Sosialisasi'
+  | 'Lainnya';
+
+export type StatusAgendaAdministrasi = 'Terjadwal' | 'Berlangsung' | 'Selesai' | 'Ditunda';
+
+export interface AdministrasiAgenda {
+  ID: string;
+  Tanggal: string;
+  Waktu: string;
+  Judul_Kegiatan: string;
+  Jenis: JenisAgendaAdministrasi;
+  Lokasi: string;
+  Dapur_Terkait: string;
+  Pemimpin_Rapat: string;
+  Peserta: string;
+  Keputusan_Ringkas: string;
+  Tindak_Lanjut: string;
+  Status: StatusAgendaAdministrasi;
+}
+
 export interface AppDatabase {
   dapur: DapurSppg[];
   sekolahPosyandu: SekolahPosyandu[];
@@ -319,6 +424,7 @@ export interface AppDatabase {
   anggaran: AnggaranDapur[];
   keuanganYayasan?: TransaksiKeuanganYayasan[];
   dompetYayasan?: DompetYayasan[];
+  utangPengurus?: UtangPengurus[];
   inventoriYayasan?: InventoriYayasan[];
   inventoriDapur?: InventoriDapur[];
   kategoriInventoriYayasan?: string[];
@@ -328,4 +434,7 @@ export interface AppDatabase {
   porsiHarian: PorsiHarian[];
   periodeSewa: PeriodeSewaDapur[];
   maintenance: MaintenanceDapur[];
+  administrasiSurat?: AdministrasiSurat[];
+  administrasiDokumen?: AdministrasiDokumen[];
+  administrasiAgenda?: AdministrasiAgenda[];
 }

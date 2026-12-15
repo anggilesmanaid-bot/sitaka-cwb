@@ -28,7 +28,7 @@ import {
   RouteId,
   SekolahPosyandu,
 } from '../../types/cahayaGizi';
-import { formatRupiah } from '../../utils/calculations';
+import { formatRupiah, getSekolahPorsiCounts } from '../../utils/calculations';
 import {
   DEFAULT_LEGALITAS_ITEMS,
   formatFileSizeLabel,
@@ -39,6 +39,7 @@ import {
   saveLegalitasItems,
 } from '../LegalitasYayasanPanel';
 import { PengurusYayasanPanel } from '../PengurusYayasanPanel';
+import { WilayahIndonesiaSelects } from '../WilayahIndonesiaSelects';
 
 interface RingkasanViewProps {
   dapurList: DapurComputed[];
@@ -334,20 +335,43 @@ export function RingkasanView({
     return `${linePath} L ${last.x.toFixed(1)} ${svgH} L ${first.x.toFixed(1)} ${svgH} Z`;
   }, [linePath, chartPoints]);
 
-  // Beneficiary category & nutrition status breakdown
+  // Beneficiary category & portion breakdown (Sekolah/Posyandu + legacy Penerima fallback)
   const activePenerima = useMemo(
     () => penerimaList.filter((p) => p.Status !== 'Non-Aktif'),
     [penerimaList]
   );
 
+  const sekolahPorsiSummary = useMemo(
+    () => getSekolahPorsiCounts(sekolahList, penerimaList),
+    [sekolahList, penerimaList]
+  );
+
+  const hasSchoolPortionInputs = useMemo(
+    () =>
+      sekolahList.some(
+        (s) => s.Penerima_Porsi_Kecil !== undefined || s.Penerima_Porsi_Besar !== undefined
+      ),
+    [sekolahList]
+  );
+
   const kategoriEntries = useMemo(() => {
+    if (hasSchoolPortionInputs) {
+      const entries: [string, number][] = [];
+      if (sekolahPorsiSummary.porsiBesar > 0) {
+        entries.push(['Porsi Besar (SD Kls 4–6 / SMP / SMA / B3)', sekolahPorsiSummary.porsiBesar]);
+      }
+      if (sekolahPorsiSummary.porsiKecil > 0) {
+        entries.push(['Porsi Kecil (Balita / PAUD / TK / SD Kls 1–3)', sekolahPorsiSummary.porsiKecil]);
+      }
+      return entries;
+    }
     const counts = activePenerima.reduce<Record<string, number>>((acc, p) => {
       const key = p.Kategori || 'Lainnya';
       acc[key] = (acc[key] || 0) + 1;
       return acc;
     }, {});
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  }, [activePenerima]);
+  }, [hasSchoolPortionInputs, sekolahPorsiSummary, activePenerima]);
 
   const perluPantauanCount = activePenerima.filter((p) => p.Status_Gizi !== 'Normal').length;
 
@@ -373,9 +397,9 @@ export function RingkasanView({
         aria-label="Profil Yayasan"
         className="aisle-card rounded-2xl p-6"
       >
-        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
-          <div className="flex items-start gap-4 min-w-0">
-            <div className="w-14 h-14 rounded-2xl border border-slate-200/80 bg-white overflow-hidden flex items-center justify-center shrink-0">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-slate-200/80 bg-white overflow-hidden flex items-center justify-center shrink-0 shadow-xs">
               {!logoError ? (
                 <img
                   src="/assets/aistudio/WhatsApp_Image_2026-06-23_at_10.38.33_0e4a54d2.jpeg"
@@ -491,7 +515,7 @@ export function RingkasanView({
           </div>
           <div>
             <p className="font-display text-2xl font-bold text-slate-900 tabular-nums tracking-tight">
-              {penerimaList.length.toLocaleString('id-ID')}
+              {sekolahPorsiSummary.totalPenerima.toLocaleString('id-ID')}
             </p>
             <p className="mt-1.5 text-xs flex items-center gap-1.5 tabular-nums">
               <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-600">
@@ -713,18 +737,20 @@ export function RingkasanView({
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex items-baseline gap-2.5">
                   <p className="font-display text-3xl font-bold text-slate-900 tabular-nums">
-                    {activePenerima.length.toLocaleString('id-ID')}
+                    {sekolahPorsiSummary.totalPenerima.toLocaleString('id-ID')}
                   </p>
-                  <span className="text-xs font-semibold text-amber-600 tabular-nums">
-                    {perluPantauanCount} perlu pantauan gizi
+                  <span className="text-xs font-semibold text-emerald-700 tabular-nums">
+                    {hasSchoolPortionInputs
+                      ? `${sekolahPorsiSummary.porsiKecil.toLocaleString('id-ID')} kecil · ${sekolahPorsiSummary.porsiBesar.toLocaleString('id-ID')} besar`
+                      : `${perluPantauanCount} perlu pantauan gizi`}
                   </span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onNavigate('penerima')}
+                  onClick={() => onNavigate('sekolahPosyandu')}
                   className="text-xs font-semibold text-[#15803D] hover:underline"
                 >
-                  Lihat Data Penerima
+                  Lihat Sekolah &amp; Posyandu
                 </button>
               </div>
 
@@ -733,10 +759,10 @@ export function RingkasanView({
                   <p className="text-xs text-slate-400">Belum ada data penerima aktif.</p>
                 ) : (
                   kategoriEntries.slice(0, 5).map(([kat, count], idx) => {
-                    const pct =
-                      activePenerima.length > 0
-                        ? Math.round((count / activePenerima.length) * 100)
-                        : 0;
+                    const denom = hasSchoolPortionInputs
+                      ? sekolahPorsiSummary.totalPenerima
+                      : activePenerima.length;
+                    const pct = denom > 0 ? Math.round((count / denom) * 100) : 0;
                     const dot = CATEGORY_DOTS[idx % CATEGORY_DOTS.length];
                     return (
                       <div key={kat} className="space-y-1.5">
@@ -1291,6 +1317,10 @@ function ProfilYayasanModal({
   const [docs, setDocs] = useState<LegalitasItem[]>(legalitasItems);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<LegalitasItem | null>(null);
+  const [provinsi, setProvinsi] = useState('');
+  const [kabupaten, setKabupaten] = useState('');
+  const [kecamatan, setKecamatan] = useState('');
+  const [kelurahan, setKelurahan] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -1298,6 +1328,11 @@ function ProfilYayasanModal({
       setDocs(legalitasItems);
       setUploadError(null);
       setPreviewDoc(null);
+      const kotaParts = (profile.kotaProvinsi || '').split(',').map((s) => s.trim());
+      setKabupaten(kotaParts[0] || '');
+      setProvinsi((kotaParts[1] || '').replace(/\s+\d{5}$/, '').trim());
+      setKecamatan('');
+      setKelurahan('');
     }
   }, [isOpen, profile, legalitasItems]);
 
@@ -1465,6 +1500,36 @@ function ProfilYayasanModal({
             />
           </div>
 
+          <WilayahIndonesiaSelects
+            provinsi={provinsi}
+            kabupaten={kabupaten}
+            kecamatan={kecamatan}
+            kelurahan={kelurahan}
+            onChange={(next) => {
+              setProvinsi(next.provinsi);
+              setKabupaten(next.kabupaten);
+              setKecamatan(next.kecamatan);
+              setKelurahan(next.kelurahan);
+              const existingZip = form.kotaProvinsi.match(/\b\d{5}\b/)?.[0] || '';
+              const regionSummary = [
+                next.kelurahan ? `Desa/Kel. ${next.kelurahan}` : '',
+                next.kecamatan ? `Kec. ${next.kecamatan}` : '',
+                next.kabupaten,
+                next.provinsi,
+              ]
+                .filter(Boolean)
+                .join(', ');
+              if (regionSummary) {
+                setForm((prev) => ({
+                  ...prev,
+                  kotaProvinsi: existingZip ? `${regionSummary} ${existingZip}` : regionSummary,
+                }));
+              }
+            }}
+            inputClassName={inputCls}
+            labelClassName="block text-xs font-semibold text-slate-700 mb-1"
+          />
+
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Alamat Sekretariat
@@ -1479,7 +1544,7 @@ function ProfilYayasanModal({
 
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Kabupaten / Kota &amp; Kode Pos
+              Ringkasan Wilayah &amp; Kode Pos
             </label>
             <input
               type="text"

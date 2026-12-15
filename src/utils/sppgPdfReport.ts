@@ -9,8 +9,9 @@ import {
   PeriodeSewaDapur,
   PorsiHarian,
   RelawanSdm,
+  SekolahPosyandu,
 } from '../types/cahayaGizi';
-import { TARIF_SEWA_PER_PORSI } from './calculations';
+import { getSekolahPorsiCounts, TARIF_SEWA_PER_PORSI } from './calculations';
 
 export interface SppgReportConfig {
   dapur: DapurComputed;
@@ -240,6 +241,7 @@ export function buildDefaultNarrative(
 export function buildSppgReportData(params: {
   config: SppgReportConfig;
   penerimaList: PenerimaManfaat[];
+  sekolahList?: SekolahPosyandu[];
   relawanList: RelawanSdm[];
   anggaranList: AnggaranDapur[];
   investorList: InvestorComputed[];
@@ -250,6 +252,7 @@ export function buildSppgReportData(params: {
   const {
     config,
     penerimaList,
+    sekolahList = [],
     relawanList,
     anggaranList,
     investorList,
@@ -269,29 +272,57 @@ export function buildSppgReportData(params: {
   const tarifSewa = Number(dapur.Tarif_Sewa_Per_Penerima) || TARIF_SEWA_PER_PORSI;
 
   // 1. Registered Beneficiaries breakdown for this kitchen
+  const activeSchools = sekolahList.filter(
+    (s) => s.Dapur_SPPG === dapur.Nama_Dapur && s.Status !== 'Non-Aktif'
+  );
   const activePm = penerimaList.filter(
     (p) => p.Dapur_SPPG === dapur.Nama_Dapur && p.Status !== 'Non-Aktif'
   );
+  const hasManualSchoolCounts = activeSchools.some(
+    (s) => s.Penerima_Porsi_Kecil !== undefined || s.Penerima_Porsi_Besar !== undefined
+  );
+
   let countSekolah = 0;
   let countB3 = 0;
   let countLainnya = 0;
   let countPorsiKecil = 0;
   let countPorsiBesar = 0;
 
-  for (const pm of activePm) {
-    const kat = pm.Kategori || '';
-    if (/hamil|menyusui|balita|b-?3|posyandu/i.test(kat)) {
-      countB3 += 1;
-    } else if (/sd|smp|sma|smk|paud|tk|sekolah|peserta didik|siswa|madrasah/i.test(kat)) {
-      countSekolah += 1;
-    } else {
-      countLainnya += 1;
+  if (hasManualSchoolCounts) {
+    const counts = getSekolahPorsiCounts(sekolahList, penerimaList, dapur.Nama_Dapur);
+    countPorsiKecil = counts.porsiKecil;
+    countPorsiBesar = counts.porsiBesar;
+    for (const s of activeSchools) {
+      const hasManual =
+        s.Penerima_Porsi_Kecil !== undefined || s.Penerima_Porsi_Besar !== undefined;
+      const subtotal = hasManual
+        ? (Math.max(0, Number(s.Penerima_Porsi_Kecil) || 0) +
+          Math.max(0, Number(s.Penerima_Porsi_Besar) || 0))
+        : activePm.filter(
+            (p) => p.Sekolah_Posyandu.trim().toLowerCase() === s.Nama_Lembaga.trim().toLowerCase()
+          ).length;
+      if (s.Jenis_Lembaga === 'Posyandu') {
+        countB3 += subtotal;
+      } else {
+        countSekolah += subtotal;
+      }
     }
+  } else {
+    for (const pm of activePm) {
+      const kat = pm.Kategori || '';
+      if (/hamil|menyusui|balita|b-?3|posyandu/i.test(kat)) {
+        countB3 += 1;
+      } else if (/sd|smp|sma|smk|paud|tk|sekolah|peserta didik|siswa|madrasah/i.test(kat)) {
+        countSekolah += 1;
+      } else {
+        countLainnya += 1;
+      }
 
-    if (/tk|paud|balita/i.test(kat)) {
-      countPorsiKecil += 1;
-    } else {
-      countPorsiBesar += 1;
+      if (/tk|paud|balita/i.test(kat)) {
+        countPorsiKecil += 1;
+      } else {
+        countPorsiBesar += 1;
+      }
     }
   }
 
@@ -305,13 +336,14 @@ export function buildSppgReportData(params: {
   const totalPorsiP1 = porsiEntriesP1.reduce((s, p) => s + (Number(p.Porsi_Tersalurkan) || 0), 0);
   const totalPorsiP2 = porsiEntriesP2.reduce((s, p) => s + (Number(p.Porsi_Tersalurkan) || 0), 0);
 
+  const totalRegistered = countSekolah + countB3 + countLainnya;
   const pmWeights =
-    activePm.length > 0 ? [countSekolah, countB3, countLainnya] : [1, 0, 0];
+    totalRegistered > 0 ? [countSekolah, countB3, countLainnya] : [1, 0, 0];
   const [pmSekP1, pmB3P1, pmLainP1] = allocateByRatios(totalPorsiP1, pmWeights);
   const [pmSekP2, pmB3P2, pmLainP2] = allocateByRatios(totalPorsiP2, pmWeights);
 
   const porsiSizeWeights =
-    activePm.length > 0 ? [countPorsiBesar, countPorsiKecil] : [1, 0];
+    countPorsiBesar + countPorsiKecil > 0 ? [countPorsiBesar, countPorsiKecil] : [1, 0];
   const [pBesarP1, pKecilP1] = allocateByRatios(totalPorsiP1, porsiSizeWeights);
   const [pBesarP2, pKecilP2] = allocateByRatios(totalPorsiP2, porsiSizeWeights);
 
